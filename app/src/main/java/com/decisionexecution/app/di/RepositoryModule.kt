@@ -15,6 +15,7 @@ import com.decisionexecution.app.data.local.dao.InboxDao
 import com.decisionexecution.app.data.local.dao.MoodDao
 import com.decisionexecution.app.data.local.dao.StatsDao
 import com.decisionexecution.app.data.local.dao.SubtaskDao
+import com.decisionexecution.app.data.repository.AppLimitRepositoryImpl
 import com.decisionexecution.app.data.repository.CalendarRepositoryImpl
 import com.decisionexecution.app.data.repository.HabitRepositoryImpl
 import com.decisionexecution.app.data.repository.InboxRepositoryImpl
@@ -23,6 +24,7 @@ import com.decisionexecution.app.data.repository.PerformanceRepositoryImpl
 import com.decisionexecution.app.data.repository.ProgressRepositoryImpl
 import com.decisionexecution.app.data.repository.TaskRepositoryImpl
 import com.decisionexecution.app.data.repository.PreferencesRepositoryImpl
+import com.decisionexecution.app.domain.repository.AppLimitRepository
 import com.decisionexecution.app.domain.repository.BackupRepository
 import com.decisionexecution.app.domain.repository.CalendarRepository
 import com.decisionexecution.app.domain.repository.HabitRepository
@@ -101,6 +103,12 @@ object RepositoryModule {
     fun provideCalendarRepository(@ApplicationContext context: Context): CalendarRepository = CalendarRepositoryImpl(
         context.contentResolver,
         context.getSharedPreferences(CalendarRepositoryImpl.PREFS_NAME, Context.MODE_PRIVATE)
+    )
+
+    @Provides
+    @Singleton
+    fun provideAppLimitRepository(@ApplicationContext context: Context): AppLimitRepository = AppLimitRepositoryImpl(
+        context.getSharedPreferences(AppLimitRepositoryImpl.PREFS_NAME, Context.MODE_PRIVATE)
     )
 
     @Provides

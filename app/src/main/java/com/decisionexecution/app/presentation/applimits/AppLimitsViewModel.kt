@@ -1,0 +1,118 @@
+package com.decisionexecution.app.presentation.applimits
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.decisionexecution.app.domain.model.AppLimit
+import com.decisionexecution.app.domain.model.AppLimitSettings
+import com.decisionexecution.app.domain.repository.AppLimitRepository
+import com.decisionexecution.app.domain.service.allowanceMillis
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+
+/** One limited app as the list shows it */
+data class LimitRow(val limit: AppLimit, val usedMinutes: Int, val allowanceMinutes: Int) {
+    val overLimit: Boolean get() = usedMinutes >= allowanceMinutes
+}
+
+data class AppLimitsUiState(
+    val settings: AppLimitSettings = AppLimitSettings(),
+    val rows: List<LimitRow> = emptyList(),
+    val hasUsageAccess: Boolean = false,
+    val canDrawOverlays: Boolean = false,
+    /** Apps to pick from while adding; null when the picker is closed */
+    val appChoices: List<InstalledApp>? = null
+) {
+    val needsSetup: Boolean get() = !hasUsageAccess || !canDrawOverlays
+}
+
+@HiltViewModel
+class AppLimitsViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val repository: AppLimitRepository,
+    private val reader: UsageReader,
+    private val controller: AppLimitController
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(AppLimitsUiState())
+    val uiState: StateFlow<AppLimitsUiState> = _uiState.asStateFlow()
+
+    private var usage: Map<String, Long> = emptyMap()
+
+    init {
+        viewModelScope.launch {
+            repository.settings().collect { settings ->
+                _uiState.update { it.copy(settings = settings, rows = rows(settings)) }
+            }
+        }
+    }
+
+    /** Back on screen, perhaps from granting a permission: re-check it all */
+    fun onResume() {
+        _uiState.update { it.copy(hasUsageAccess = reader.hasUsageAccess(), canDrawOverlays = UsageReader.canDrawOverlays(context)) }
+        controller.refresh()
+        viewModelScope.launch {
+            usage = withContext(Dispatchers.IO) { reader.usageToday() }
+            _uiState.update { it.copy(rows = rows(it.settings)) }
+        }
+    }
+
+    fun onEnabledChanged(enabled: Boolean) {
+        viewModelScope.launch { repository.setEnabled(enabled) }
+    }
+
+    fun onAddApp() {
+        viewModelScope.launch {
+            val limited = _uiState.value.settings.limits.map { it.packageName }.toSet()
+            val apps = withContext(Dispatchers.IO) { launchableApps(context) }.filterNot { it.packageName in limited }
+            _uiState.update { it.copy(appChoices = apps) }
+        }
+    }
+
+    fun onPickerDismissed() = _uiState.update { it.copy(appChoices = null) }
+
+    fun onAppPicked(app: InstalledApp) {
+        _uiState.update { it.copy(appChoices = null) }
+        viewModelScope.launch {
+            repository.saveLimit(AppLimit(app.packageName, app.label, DEFAULT_LIMIT_MINUTES))
+            // The first limit is the moment to switch the whole thing on
+            if (!_uiState.value.settings.enabled) repository.setEnabled(true)
+        }
+    }
+
+    fun onLimitChanged(limit: AppLimit) {
+        viewModelScope.launch { repository.saveLimit(limit) }
+    }
+
+    fun onRemove(packageName: String) {
+        viewModelScope.launch { repository.removeLimit(packageName) }
+    }
+
+    fun onUnlockMinutesChanged(minutes: Int) {
+        viewModelScope.launch { repository.setUnlockMinutes(minutes) }
+    }
+
+    fun onFocusMinutesChanged(minutes: Int) {
+        viewModelScope.launch { repository.setFocusMinutes(minutes) }
+    }
+
+    private fun rows(settings: AppLimitSettings): List<LimitRow> = settings.limits.map { limit ->
+        LimitRow(
+            limit = limit,
+            usedMinutes = ((usage[limit.packageName] ?: 0L) / 60_000L).toInt(),
+            allowanceMinutes = (allowanceMillis(limit.dailyLimitMinutes, repository.bonusMinutes(limit.packageName)) / 60_000L).toInt()
+        )
+    }
+
+    companion object {
+        const val DEFAULT_LIMIT_MINUTES = 30
+    }
+}

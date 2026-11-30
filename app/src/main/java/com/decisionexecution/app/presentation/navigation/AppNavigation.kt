@@ -62,6 +62,7 @@ import com.decisionexecution.app.presentation.focus.FocusScreen
 import com.decisionexecution.app.presentation.home.HomeScreen
 import com.decisionexecution.app.presentation.insights.InsightsScreen
 import com.decisionexecution.app.presentation.settings.SettingsScreen
+import com.decisionexecution.app.presentation.applimits.AppLimitsScreen
 import com.decisionexecution.app.presentation.taskdetail.TaskDetailScreen
 import com.decisionexecution.app.presentation.taskdetail.TaskDetailViewModel
 import com.decisionexecution.app.presentation.tasks.TasksScreen
@@ -82,6 +83,7 @@ object DeepLinks {
     const val PROGRESS = "${BASE}progress"
     const val DECIDE = "${BASE}decide"
     const val REVIEW = "${BASE}review"
+    const val APP_LIMITS = "${BASE}app_limits"
 
     fun openTask(taskId: String) = "${BASE}open_task/$taskId"
 }
@@ -95,6 +97,7 @@ object Routes {
     const val HABITS = "habits"
     const val JOURNAL = "journal"
     const val REVIEW = "review"
+    const val APP_LIMITS = "app_limits"
     const val CAPTURE_ARG = "capture"
     const val DECIDE = "decide?${DecideViewModel.MINUTES_ARG}={${DecideViewModel.MINUTES_ARG}}"
     const val INBOX = "inbox?$CAPTURE_ARG={$CAPTURE_ARG}"
@@ -152,6 +155,7 @@ fun NavHostController.openDeepLink(uri: Uri): Boolean {
         "progress" -> navigateToTab(Routes.INSIGHTS)
         "decide" -> navigate(Routes.decide())
         "review" -> navigate(Routes.REVIEW)
+        "app_limits" -> navigate(Routes.APP_LIMITS)
         "open_task" -> navigate(Routes.taskDetail(uri.pathSegments.firstOrNull() ?: return false))
         else -> return false
     }
@@ -300,7 +304,13 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
                         )
                     }
                     screen(Routes.SETTINGS) {
-                        SettingsScreen(onBack = { navController.popBackStack() })
+                        SettingsScreen(
+                            onBack = { navController.popBackStack() },
+                            onOpenAppLimits = { navController.navigate(Routes.APP_LIMITS) }
+                        )
+                    }
+                    screen(Routes.APP_LIMITS) {
+                        AppLimitsScreen(onBack = { navController.popBackStack() })
                     }
                     screen(
                         Routes.TASK_DETAIL,

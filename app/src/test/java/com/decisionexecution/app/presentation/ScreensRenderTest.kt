@@ -16,6 +16,9 @@ import com.decisionexecution.app.testutil.InMemoryMoodRepository
 import com.decisionexecution.app.testutil.progressUseCase
 import com.decisionexecution.app.testutil.plantUseCase
 import com.decisionexecution.app.presentation.decide.DecideScreen
+import com.decisionexecution.app.presentation.applimits.LockScreen
+import com.decisionexecution.app.presentation.applimits.LockUiState
+import com.decisionexecution.app.domain.model.UnlockChallenge
 import com.decisionexecution.app.presentation.decide.DecideViewModel
 import com.decisionexecution.app.domain.service.LifetimeStats
 import com.decisionexecution.app.presentation.habits.HabitsScreen
@@ -601,6 +604,42 @@ class ScreensRenderTest {
             InboxItem("i-1", "Look into a standing desk", now - 26 * 60 * 60 * 1000L),
             InboxItem("i-2", "Call grandma this weekend", now - 12 * 60 * 1000L)
         )
+    }
+
+    @Test
+    fun lockScreenOffersFocus() {
+        val state = LockUiState(
+            packageName = "com.example.feed", label = "Feed", usedMinutes = 32, allowanceMinutes = 30,
+            challenge = UnlockChallenge.FOCUS, bestTask = tasks[0]
+        )
+        render("lock_focus") { LockScreen(state, {}, {}, {}, {}) }
+
+        composeRule.onNodeWithText("Time's up on Feed").assertIsDisplayed()
+        composeRule.onNodeWithText("Focus 5 min").assertIsDisplayed()
+        composeRule.onNodeWithText("Close Feed").assertIsDisplayed()
+    }
+
+    @Test
+    fun lockScreenBreathesWhenThereAreNoTasks() {
+        val state = LockUiState(packageName = "com.example.feed", label = "Feed", usedMinutes = 30, allowanceMinutes = 30, bestTask = null)
+        render("lock_breathe", ThemeMode.DARK) { LockScreen(state, {}, {}, {}, {}) }
+
+        composeRule.onNodeWithText("No tasks to focus on, so take a breather instead.").assertIsDisplayed()
+        // The breathing loop never settles, so step the clock by hand from here
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithText("Start breathing").performClick()
+        composeRule.mainClock.advanceTimeBy(100)
+        composeRule.onNodeWithText("60s left. Stay on this screen.").assertIsDisplayed()
+        composeRule.mainClock.advanceTimeBy(5_000)
+        composeRule.onNodeWithText("55s left. Stay on this screen.").assertIsDisplayed()
+    }
+
+    @Test
+    fun lockScreenOnceUnlocked() {
+        val state = LockUiState(packageName = "com.example.feed", label = "Feed", unlocked = true)
+        render("lock_unlocked") { LockScreen(state, {}, {}, {}, {}) }
+
+        composeRule.onNodeWithText("Open Feed").assertIsDisplayed()
     }
 
     private fun render(

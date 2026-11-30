@@ -13,10 +13,23 @@
     <!-- Only asked for when the user links a calendar, to put tasks with due dates on it -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <!-- App limits, only once the user turns them on: which app is open and for how long,
+         showing the lock screen over it, and the service that keeps watching -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <queries>
         <package android:name="dev.suks.pupdr" />
         <package android:name="dev.suks.midas" />
+        <!-- The app picker for limits lists launcher apps, without seeing every package -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application
@@ -49,6 +62,33 @@
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- Over an app past its daily limit; its own task so leaving it never lands in Velto -->
+        <activity
+            android:name=".presentation.applimits.LockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.lock"
+            android:theme="@style/Theme.DecisionDrivenExecutionApp" />
+
+        <service
+            android:name=".presentation.applimits.AppLimitService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Checks which app is in front so the daily app limits the user set can lock an app once its time is used up" />
+        </service>
+
+        <receiver
+            android:name=".presentation.applimits.AppLimitBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Pause, resume and stop on the live timer notification -->
         <receiver
