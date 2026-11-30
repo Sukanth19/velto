@@ -1,0 +1,5 @@
+velto 2.5 adds app limits:
+• Give the apps that eat your day a daily limit
+• Past it the app locks; focus a few minutes on your next task or breathe for a minute to earn more time
+• A heads-up at 5 minutes left, and it all resets at midnight
+• Find it in Settings → Screen time
