@@ -632,6 +632,7 @@ class ScreensRenderTest {
         composeRule.onNodeWithText("60s left. Stay on this screen.").assertIsDisplayed()
         composeRule.mainClock.advanceTimeBy(5_000)
         composeRule.onNodeWithText("55s left. Stay on this screen.").assertIsDisplayed()
+        save("lock_breathing")
     }
 
     @Test
