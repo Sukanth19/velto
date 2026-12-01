@@ -50,7 +50,7 @@ class UsageReader @Inject constructor(@ApplicationContext private val context: C
                 EVENT_SCREEN_OFF -> AppEvent.Kind.SCREEN_OFF
                 else -> continue
             }
-            events += AppEvent(event.packageName.orEmpty(), event.timeStamp, kind)
+            events += AppEvent(event.packageName.orEmpty(), event.timeStamp, kind, event.className.orEmpty())
         }
         return events
     }

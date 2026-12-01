@@ -46,7 +46,25 @@ class AppLimitNotifications @Inject constructor(@ApplicationContext private val 
         .setSilent(true)
         .setShowWhen(false)
         .setContentIntent(openApp(WATCH_ID, DeepLinks.APP_LIMITS))
+        // Since Android 14 this can be swiped away; put it straight back (and the watcher, if it died)
+        .setDeleteIntent(
+            PendingIntent.getBroadcast(
+                context,
+                WATCH_ID,
+                Intent(context, AppLimitBootReceiver::class.java).setAction(ACTION_WATCH_DISMISSED),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        )
         .build()
+
+    /** Puts the watching notification back while the service is still running */
+    fun reshowWatching(appCount: Int) {
+        try {
+            NotificationManagerCompat.from(context).notify(WATCH_ID, watching(appCount))
+        } catch (e: SecurityException) {
+            // Notifications denied; the watcher keeps going without one
+        }
+    }
 
     fun nearlyOut(packageName: String, label: String, minutesLeft: Int) = post(
         ALERT_ID_BASE + packageName.hashCode(),
@@ -100,6 +118,7 @@ class AppLimitNotifications @Inject constructor(@ApplicationContext private val 
 
     companion object {
         const val WATCH_ID = 1101
+        const val ACTION_WATCH_DISMISSED = "com.decisionexecution.app.APP_LIMITS_WATCH_DISMISSED"
         private const val ALERT_ID_BASE = 1200
         private const val WATCH_CHANNEL = "app_limits_watch"
         private const val ALERT_CHANNEL = "app_limits"

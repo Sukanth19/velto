@@ -67,12 +67,14 @@ class AppLimitService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        running = true
         if (loop?.isActive != true) loop = scope.launch { watch() }
         // Brought back by Android after being killed, the loop simply starts again
         return START_STICKY
     }
 
     override fun onDestroy() {
+        running = false
         scope.cancel()
         super.onDestroy()
     }
@@ -171,6 +173,10 @@ class AppLimitService : Service() {
         private const val RELOCK_GAP = 2_000L
         private const val PIXEL_MILLIS = 1_500L
         private const val WARN_MINUTES = 5
+
+        /** Whether the watcher is up in this process */
+        @Volatile var running = false
+            private set
 
         /** Returns false if Android wouldn't allow starting it right now */
         fun start(context: Context): Boolean = runCatching {

@@ -72,14 +72,21 @@ class AppLimitController @Inject constructor(
 /** Whether the focus put in since the challenge started covers it */
 internal fun isEarned(pending: PendingFocusUnlock, focusedMinutes: Int): Boolean = focusedMinutes >= pending.requiredMinutes
 
-/** Picks the watcher back up after a restart or an app update */
+/** Picks the watcher back up after a restart, an app update, or its notification being swiped away */
 @AndroidEntryPoint
 class AppLimitBootReceiver : BroadcastReceiver() {
     @Inject lateinit var controller: AppLimitController
+    @Inject lateinit var repository: AppLimitRepository
+    @Inject lateinit var notifications: AppLimitNotifications
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
-            controller.refresh()
+        when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> controller.refresh()
+            AppLimitNotifications.ACTION_WATCH_DISMISSED -> {
+                val settings = repository.currentSettings()
+                if (!settings.active) return
+                if (AppLimitService.running) notifications.reshowWatching(settings.limits.size) else controller.refresh()
+            }
         }
     }
 }

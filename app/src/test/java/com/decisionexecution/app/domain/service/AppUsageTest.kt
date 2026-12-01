@@ -35,6 +35,21 @@ class AppUsageTest : StringSpec({
         foregroundMillis(events, from = 0, now = 60 * MIN)["yt"] shouldBe 10 * MIN
     }
 
+    "a late stop from the previous activity doesn't end the stretch (feed to reels)" {
+        // What Android really logs: feed pauses, reels opens, then feed stops a moment later
+        val events = listOf(
+            AppEvent("insta", 0, OPENED, "Feed"),
+            AppEvent("insta", 5 * MIN, CLOSED, "Feed"),
+            AppEvent("insta", 5 * MIN, OPENED, "Reels"),
+            AppEvent("insta", 5 * MIN + 500, CLOSED, "Feed"),
+            AppEvent("insta", 180 * MIN, CLOSED, "Reels")
+        )
+        foregroundMillis(events, from = 0, now = 200 * MIN) shouldBe mapOf("insta" to 180 * MIN)
+        val tracker = ForegroundTracker()
+        tracker.feed(events.take(4))
+        tracker.current shouldBe "insta"
+    }
+
     "the screen going off stops the clock" {
         val events = listOf(opened("insta", 0), screenOff(12))
         foregroundMillis(events, from = 0, now = 60 * MIN) shouldBe mapOf("insta" to 12 * MIN)

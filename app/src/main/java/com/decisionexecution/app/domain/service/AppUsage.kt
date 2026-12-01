@@ -4,7 +4,7 @@ package com.decisionexecution.app.domain.service
  * One entry from Android's usage event log, reduced to what limits need. Kept free of Android
  * types so the counting can be tested on the JVM.
  */
-data class AppEvent(val packageName: String, val timeMillis: Long, val kind: Kind) {
+data class AppEvent(val packageName: String, val timeMillis: Long, val kind: Kind, val activity: String = "") {
     enum class Kind {
         /** An activity of the app came to the front */
         OPENED,
@@ -30,6 +30,9 @@ class ForegroundTracker {
     var since: Long = 0L
         private set
 
+    /** The activity of [current] that was last opened, so a late close from an earlier one is ignored */
+    private var currentActivity: String = ""
+
     /**
      * Applies events in time order.
      *
@@ -40,16 +43,23 @@ class ForegroundTracker {
             when (event.kind) {
                 AppEvent.Kind.OPENED -> {
                     // Moving between two activities of the same app is one continuous stretch
-                    if (current == event.packageName) continue
-                    close(event.timeMillis, onStretch)
-                    current = event.packageName
-                    since = event.timeMillis
+                    if (current != event.packageName) {
+                        close(event.timeMillis, onStretch)
+                        current = event.packageName
+                        since = event.timeMillis
+                    }
+                    currentActivity = event.activity
                 }
-                AppEvent.Kind.CLOSED -> if (current == event.packageName) close(event.timeMillis, onStretch)
+                // Android logs the old activity stopping after the new one has opened (feed to reels,
+                // say), so only a close of the activity actually in front ends the stretch
+                AppEvent.Kind.CLOSED -> if (current == event.packageName && closesCurrent(event)) close(event.timeMillis, onStretch)
                 AppEvent.Kind.SCREEN_OFF -> close(event.timeMillis, onStretch)
             }
         }
     }
+
+    private fun closesCurrent(event: AppEvent): Boolean =
+        event.activity.isEmpty() || currentActivity.isEmpty() || event.activity == currentActivity
 
     private fun close(at: Long, onStretch: (String, Long, Long) -> Unit) {
         current?.let { onStretch(it, since, at) }
