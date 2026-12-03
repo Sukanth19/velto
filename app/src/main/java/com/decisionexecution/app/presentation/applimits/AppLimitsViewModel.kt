@@ -21,6 +21,7 @@ import javax.inject.Inject
 /** One limited app as the list shows it */
 data class LimitRow(val limit: AppLimit, val usedMinutes: Int, val allowanceMinutes: Int) {
     val overLimit: Boolean get() = usedMinutes >= allowanceMinutes
+    val minutesLeft: Int get() = (allowanceMinutes - usedMinutes).coerceAtLeast(0)
 }
 
 data class AppLimitsUiState(
@@ -29,9 +30,15 @@ data class AppLimitsUiState(
     val hasUsageAccess: Boolean = false,
     val canDrawOverlays: Boolean = false,
     /** Apps to pick from while adding; null when the picker is closed */
-    val appChoices: List<InstalledApp>? = null
+    val appChoices: List<InstalledApp>? = null,
+    /** The installed apps are being read for the picker */
+    val loadingApps: Boolean = false,
+    /** A limit just removed, kept so it can be put back; null once that's no longer offered */
+    val removed: AppLimit? = null
 ) {
     val needsSetup: Boolean get() = !hasUsageAccess || !canDrawOverlays
+    val usedMinutes: Int get() = rows.sumOf { it.usedMinutes }
+    val lockedCount: Int get() = rows.count { it.overLimit }
 }
 
 @HiltViewModel
@@ -70,10 +77,12 @@ class AppLimitsViewModel @Inject constructor(
     }
 
     fun onAddApp() {
+        if (_uiState.value.loadingApps) return
+        _uiState.update { it.copy(loadingApps = true) }
         viewModelScope.launch {
             val limited = _uiState.value.settings.limits.map { it.packageName }.toSet()
             val apps = withContext(Dispatchers.IO) { launchableApps(context) }.filterNot { it.packageName in limited }
-            _uiState.update { it.copy(appChoices = apps) }
+            _uiState.update { it.copy(appChoices = apps, loadingApps = false) }
         }
     }
 
@@ -92,9 +101,18 @@ class AppLimitsViewModel @Inject constructor(
         viewModelScope.launch { repository.saveLimit(limit) }
     }
 
-    fun onRemove(packageName: String) {
-        viewModelScope.launch { repository.removeLimit(packageName) }
+    fun onRemove(limit: AppLimit) {
+        _uiState.update { it.copy(removed = limit) }
+        viewModelScope.launch { repository.removeLimit(limit.packageName) }
     }
+
+    fun onUndoRemove() {
+        val limit = _uiState.value.removed ?: return
+        _uiState.update { it.copy(removed = null) }
+        viewModelScope.launch { repository.saveLimit(limit) }
+    }
+
+    fun onRemovedShown() = _uiState.update { it.copy(removed = null) }
 
     fun onUnlockMinutesChanged(minutes: Int) {
         viewModelScope.launch { repository.setUnlockMinutes(minutes) }

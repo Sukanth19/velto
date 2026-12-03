@@ -1,5 +1,9 @@
 package com.decisionexecution.app.presentation
 
+import androidx.compose.runtime.remember
+import androidx.compose.material3.SnackbarHostState
+import com.decisionexecution.app.domain.model.AppLimitSettings
+import com.decisionexecution.app.domain.model.AppLimit
 import com.decisionexecution.app.testutil.noCalendarSync
 import com.decisionexecution.app.testutil.FakeCalendarRepository
 import com.decisionexecution.app.testutil.noCalibration
@@ -17,6 +21,9 @@ import com.decisionexecution.app.testutil.progressUseCase
 import com.decisionexecution.app.testutil.plantUseCase
 import com.decisionexecution.app.presentation.decide.DecideScreen
 import com.decisionexecution.app.presentation.applimits.LockScreen
+import com.decisionexecution.app.presentation.applimits.AppLimitsContent
+import com.decisionexecution.app.presentation.applimits.AppLimitsUiState
+import com.decisionexecution.app.presentation.applimits.LimitRow
 import com.decisionexecution.app.presentation.applimits.LockUiState
 import com.decisionexecution.app.domain.model.UnlockChallenge
 import com.decisionexecution.app.presentation.decide.DecideViewModel
@@ -641,6 +648,29 @@ class ScreensRenderTest {
         render("lock_unlocked") { LockScreen(state, {}, {}, {}, {}) }
 
         composeRule.onNodeWithText("Open Feed").assertIsDisplayed()
+    }
+
+    @Test
+    fun appLimitsShowTodayAndEachLimit() {
+        val limits = listOf(
+            AppLimit("com.example.feed", "Feed", 30, UnlockChallenge.FOCUS),
+            AppLimit("com.example.clips", "Clips", 60, UnlockChallenge.BREATHE),
+            AppLimit("com.example.chat", "Chat", 45, UnlockChallenge.FOCUS)
+        )
+        val state = AppLimitsUiState(
+            settings = AppLimitSettings(enabled = true, limits = limits),
+            rows = listOf(LimitRow(limits[0], 34, 30), LimitRow(limits[1], 57, 60), LimitRow(limits[2], 12, 45)),
+            hasUsageAccess = true,
+            canDrawOverlays = false
+        )
+        render("app_limits") {
+            AppLimitsContent(state, remember { SnackbarHostState() }, {}, {}, {}, {}, {}, {}, {}, {})
+        }
+
+        composeRule.onNodeWithText("1 h 43 min").assertIsDisplayed()
+        composeRule.onNodeWithText("1 of 3").assertIsDisplayed()
+        composeRule.onNodeWithText("3 min left").assertIsDisplayed()
+        composeRule.onNodeWithText("1 of 2").assertIsDisplayed()
     }
 
     private fun render(

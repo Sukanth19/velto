@@ -332,7 +332,8 @@ private fun UsageStats(state: LockUiState, modifier: Modifier = Modifier) {
                     .fillMaxHeight()
                     .background(MaterialTheme.colorScheme.outlineVariant)
             )
-            Stat(state.allowanceMinutes, "daily limit", MaterialTheme.colorScheme.onSurface)
+            // Unlocks add to the limit, so this is what today allows rather than the bare limit
+            Stat(state.allowanceMinutes, "allowed today", MaterialTheme.colorScheme.onSurface)
         }
         if (over > 0) {
             Text(
@@ -490,7 +491,8 @@ private fun Breather(seconds: Int, total: Int) {
     val turn by loop.animateFloat(0f, 360f, infiniteRepeatable(tween(30_000, easing = LinearEasing)), label = "breath turn")
     val ripple by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(BREATHE_IN_MS + BREATHE_OUT_MS, easing = LinearEasing)), label = "breath ripple")
     val progress by animateFloatAsState(seconds / total.toFloat(), tween(1_000, easing = LinearEasing), label = "breath progress")
-    val breathingIn = (seconds * 1000 % (BREATHE_IN_MS + BREATHE_OUT_MS)) < BREATHE_IN_MS
+    // Read off the same clock as the shape, so the cue can't drift from what it's doing
+    val breathingIn = ripple < BREATHE_IN_MS / (BREATHE_IN_MS + BREATHE_OUT_MS).toFloat()
     val scheme = MaterialTheme.colorScheme
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {

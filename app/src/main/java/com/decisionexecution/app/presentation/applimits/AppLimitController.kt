@@ -38,6 +38,12 @@ class AppLimitController @Inject constructor(
             repository.settings().map { it.active }.distinctUntilChanged().collect { refresh() }
         }
         scope.launch {
+            // The watching notification names how many apps are limited; keep it true as limits come and go
+            repository.settings().map { it.limits.size }.distinctUntilChanged().collect { count ->
+                if (AppLimitService.running && repository.currentSettings().active) notifications.reshowWatching(count)
+            }
+        }
+        scope.launch {
             repository.pendingFocusUnlock()
                 .flatMapLatest { pending ->
                     if (pending == null) flowOf(null)
