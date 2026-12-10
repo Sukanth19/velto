@@ -13,6 +13,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.shape.CircleShape
+import com.decisionexecution.app.domain.service.QuickTask
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -98,8 +103,10 @@ fun AddEditTaskScreen(
                 isError = uiState.titleError != null,
                 supportingText = uiState.titleError?.let { { Text(it) } },
                 singleLine = true,
+                placeholder = if (!uiState.isEditing) { { Text("e.g. call mom tomorrow 6pm #personal") } } else null,
                 modifier = Modifier.fillMaxWidth()
             )
+            QuickSuggestion(uiState.quick, viewModel::onApplyQuick, viewModel::onDismissQuick)
             OutlinedTextField(
                 value = uiState.description,
                 onValueChange = viewModel::onDescriptionChange,
@@ -156,6 +163,65 @@ fun AddEditTaskScreen(
                 { it?.label ?: "Any" },
                 viewModel::onEnergyTagChange
             )
+        }
+    }
+}
+
+/**
+ * What Velto read out of the title, as chips, with Apply to fill the form in and take those words
+ * out of the title. Slides in while typing and out once applied or waved away.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun QuickSuggestion(quick: QuickTask?, onApply: () -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    // Keeps the last one for the exit animation
+    var shown by remember { mutableStateOf(quick) }
+    if (quick != null) shown = quick
+    AnimatedVisibility(
+        quick != null,
+        enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+        exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top)
+    ) {
+        val q = shown ?: return@AnimatedVisibility
+        val today = LocalDate.now()
+        val chips = buildList {
+            q.dueDate?.let { add(dueLabel(it, today)) }
+            q.alarmMinute?.let { add("Alarm ${formatMinuteOfDay(it, DateFormat.is24HourFormat(context))}") }
+            q.recurrence?.let { add("Repeats ${it.label.lowercase()}") }
+            q.category?.let { add(it.label) }
+            if ((q.urgency ?: 0) >= 5) add("Urgent") else if (q.urgency != null) add("Urgency ${q.urgency}")
+            if (q.importance != null) add("Important")
+            q.estimateMinutes?.let { add(formatMinutes(it)) }
+        }
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        ) {
+            Column(Modifier.padding(start = Spacing.md, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(Spacing.sm))
+                    Text("“${q.title}”", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1)
+                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Keep the title as typed") }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    chips.forEach { chip ->
+                        Text(
+                            chip,
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
+                                .padding(horizontal = Spacing.sm, vertical = Spacing.xxs)
+                        )
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onApply) { Text("Apply") }
+                }
+            }
         }
     }
 }

@@ -261,6 +261,39 @@ class AddEditTaskViewModelTest : StringSpec({
         val edited = createViewModel(taskId = saved.captured.id, existing = saved.captured)
         edited.uiState.value.alarmMinute shouldBe 17 * 60 + 30
     }
+
+    "typing details offers them, and applying fills the form and trims the title" {
+        val viewModel = createViewModel()
+        viewModel.onTitleChange("fix login bug tomorrow 6pm urgent #work")
+
+        val quick = viewModel.uiState.value.quick
+        quick shouldNotBe null
+        viewModel.onApplyQuick()
+
+        val state = viewModel.uiState.value
+        state.title shouldBe "Fix login bug"
+        state.dueDate shouldBe LocalDate.now().plusDays(1)
+        state.alarmMinute shouldBe 18 * 60
+        state.urgency shouldBe 5
+        state.category shouldBe TaskCategory.WORK
+        state.quick shouldBe null
+    }
+
+    "waving the suggestion away keeps the title as typed" {
+        val viewModel = createViewModel()
+        viewModel.onTitleChange("call mom tomorrow")
+        viewModel.onDismissQuick()
+        viewModel.onTitleChange("call mom tomorrow!")
+        viewModel.uiState.value.quick shouldBe null
+        viewModel.uiState.value.title shouldBe "call mom tomorrow!"
+        viewModel.uiState.value.dueDate shouldBe null
+    }
+
+    "a plain title offers nothing" {
+        val viewModel = createViewModel()
+        viewModel.onTitleChange("buy milk")
+        viewModel.uiState.value.quick shouldBe null
+    }
 })
 
 private fun createViewModel(

@@ -13,6 +13,7 @@
 
 ## Features
 
+- **Quick add in plain English**: type "call mom tomorrow 6pm #personal" or "essay due friday urgent 2h" and Velto picks out the date, alarm time, repeat, category, priority and length, worked out on the phone
 - **Just Start**: one tap ranks your tasks by urgency, importance, effort and energy, and starts a focus session on the best one
 - **Pick for me**: say how long you've got and how much energy you have, and Velto spins up the best fit
 - **Knows your day**: hard tasks in your best focus hours, easy ones in slow stretches or on low-energy days

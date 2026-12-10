@@ -13,6 +13,8 @@ import com.decisionexecution.app.domain.repository.TaskRepository
 import java.time.LocalDate
 import java.time.LocalDateTime
 import com.decisionexecution.app.domain.service.alarmDateFor
+import com.decisionexecution.app.domain.service.QuickTask
+import com.decisionexecution.app.domain.service.parseQuickTask
 import com.decisionexecution.app.domain.service.defaultAlarmMinute
 import com.decisionexecution.app.domain.repository.InboxRepository
 import com.decisionexecution.app.domain.repository.CalendarRepository
@@ -55,6 +57,8 @@ data class AddEditTaskUiState(
     val addToCalendar: Boolean = false,
     /** The alarm rings at this minute of the day on the due date; null for no alarm */
     val alarmMinute: Int? = null,
+    /** Details read out of the typed title, offered to apply; null when there are none or they were waved away */
+    val quick: QuickTask? = null,
     val titleError: String? = null,
     val error: String? = null,
     val isSaved: Boolean = false
@@ -83,8 +87,12 @@ class AddEditTaskViewModel @Inject constructor(
     private var wasOnCalendar = false
 
     private val _uiState = MutableStateFlow(
-        AddEditTaskUiState(isEditing = taskId != null, title = savedStateHandle.get<String>(TITLE_ARG).orEmpty())
+        savedStateHandle.get<String>(TITLE_ARG).orEmpty().let { title ->
+            AddEditTaskUiState(isEditing = taskId != null, title = title, quick = if (taskId == null) suggestion(title) else null)
+        }
     )
+    /** The suggestion was waved away, so it stays hidden while the title is edited further */
+    private var quickDismissed = false
     val uiState: StateFlow<AddEditTaskUiState> = _uiState.asStateFlow()
 
     init {
@@ -125,7 +133,31 @@ class AddEditTaskViewModel @Inject constructor(
         }
     }
 
-    fun onTitleChange(value: String) = _uiState.update { it.copy(title = value, titleError = null) }
+    fun onTitleChange(value: String) = _uiState.update {
+        if (value.isBlank()) quickDismissed = false
+        it.copy(title = value, titleError = null, quick = if (it.isEditing || quickDismissed) null else suggestion(value))
+    }
+
+    /** Fills the form from what the title said, and takes those words out of it */
+    fun onApplyQuick() = _uiState.update { state ->
+        val quick = state.quick ?: return@update state
+        state.copy(
+            title = quick.title,
+            dueDate = quick.dueDate ?: state.dueDate,
+            alarmMinute = quick.alarmMinute ?: state.alarmMinute,
+            recurrence = quick.recurrence ?: state.recurrence,
+            category = quick.category ?: state.category,
+            urgency = quick.urgency ?: state.urgency,
+            importance = quick.importance ?: state.importance,
+            estimateMinutes = quick.estimateMinutes ?: state.estimateMinutes,
+            quick = null
+        )
+    }
+
+    fun onDismissQuick() {
+        quickDismissed = true
+        _uiState.update { it.copy(quick = null) }
+    }
     fun onDescriptionChange(value: String) = _uiState.update { it.copy(description = value) }
     fun onCategoryChange(value: TaskCategory) = _uiState.update { it.copy(category = value) }
     fun onUrgencyChange(value: Int) = _uiState.update { it.copy(urgency = value.coerceIn(1, 5)) }
@@ -221,6 +253,8 @@ class AddEditTaskViewModel @Inject constructor(
     }
 
     fun onErrorShown() = _uiState.update { it.copy(error = null) }
+
+    private fun suggestion(title: String): QuickTask? = parseQuickTask(title).takeIf { it.hasDetails && it.title.isNotBlank() }
 
     companion object {
         const val TASK_ID_ARG = "taskId"

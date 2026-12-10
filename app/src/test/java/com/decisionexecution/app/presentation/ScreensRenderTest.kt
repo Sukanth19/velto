@@ -261,6 +261,20 @@ class ScreensRenderTest {
     }
 
     @Test
+    fun addTaskReadsDetailsFromTheTitle() {
+        val getTask = mockk<GetTaskByIdUseCase>()
+        val viewModel = AddEditTaskViewModel(SavedStateHandle(), getTask, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), taskRepositoryWithSteps(), noCalibration(), FakeCalendarRepository(), noCalendarSync())
+        viewModel.onTitleChange("call mom tomorrow 6pm #personal 30 min")
+
+        render("add_task_quick") { AddEditTaskScreen({}, viewModel) }
+        composeRule.onNodeWithText("“Call mom”").assertIsDisplayed()
+        composeRule.onNodeWithText("Alarm 6:00 PM").assertIsDisplayed()
+        composeRule.onNodeWithText("Apply").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Call mom").assertIsDisplayed()
+    }
+
+    @Test
     fun addTaskAlarmShowsWhenItRings() {
         val getTask = mockk<GetTaskByIdUseCase>()
         val viewModel = AddEditTaskViewModel(SavedStateHandle(), getTask, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), taskRepositoryWithSteps(), noCalibration(), FakeCalendarRepository(), noCalendarSync())
