@@ -122,6 +122,10 @@ class AppLimitsViewModel @Inject constructor(
         viewModelScope.launch { repository.setFocusMinutes(minutes) }
     }
 
+    fun onBreatheSecondsChanged(seconds: Int) {
+        viewModelScope.launch { repository.setBreatheSeconds(seconds) }
+    }
+
     private fun rows(settings: AppLimitSettings): List<LimitRow> = settings.limits.map { limit ->
         LimitRow(
             limit = limit,

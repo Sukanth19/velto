@@ -80,6 +80,16 @@ class AppLimitRepositoryImplTest {
     }
 
     @Test
+    fun `the breather defaults to 20 seconds and keeps a choice within range`() = runTest {
+        val repo = AppLimitRepositoryImpl(prefs)
+        assertEquals(20, repo.currentSettings().breatheSeconds)
+        repo.setBreatheSeconds(15)
+        assertEquals(15, AppLimitRepositoryImpl(prefs).currentSettings().breatheSeconds)
+        repo.setBreatheSeconds(600)
+        assertEquals(60, repo.currentSettings().breatheSeconds)
+    }
+
+    @Test
     fun `a damaged list reads as no limits instead of crashing`() {
         prefs.edit().putString("limits", "not json").commit()
         assertTrue(AppLimitRepositoryImpl(prefs).currentSettings().limits.isEmpty())

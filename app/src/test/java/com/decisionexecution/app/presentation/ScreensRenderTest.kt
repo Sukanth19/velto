@@ -636,9 +636,9 @@ class ScreensRenderTest {
         composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithText("Start breathing").performClick()
         composeRule.mainClock.advanceTimeBy(100)
-        composeRule.onNodeWithText("60s left. Stay on this screen.").assertIsDisplayed()
+        composeRule.onNodeWithText("20s left. Stay on this screen.").assertIsDisplayed()
         composeRule.mainClock.advanceTimeBy(5_000)
-        composeRule.onNodeWithText("55s left. Stay on this screen.").assertIsDisplayed()
+        composeRule.onNodeWithText("15s left. Stay on this screen.").assertIsDisplayed()
         save("lock_breathing")
     }
 
@@ -664,7 +664,7 @@ class ScreensRenderTest {
             canDrawOverlays = false
         )
         render("app_limits") {
-            AppLimitsContent(state, remember { SnackbarHostState() }, {}, {}, {}, {}, {}, {}, {}, {})
+            AppLimitsContent(state, remember { SnackbarHostState() }, {}, {}, {}, {}, {}, {}, {}, {}, {})
         }
 
         composeRule.onNodeWithText("1 h 43 min").assertIsDisplayed()

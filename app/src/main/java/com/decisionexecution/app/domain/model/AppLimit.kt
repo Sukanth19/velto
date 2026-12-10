@@ -26,12 +26,14 @@ data class AppLimit(
  * @property enabled Master switch; the limits are kept while it's off
  * @property unlockMinutes How much extra time one unlock buys
  * @property focusMinutes How long the focus challenge is
+ * @property breatheSeconds How long the breathing challenge is
  */
 data class AppLimitSettings(
     val enabled: Boolean = false,
     val limits: List<AppLimit> = emptyList(),
     val unlockMinutes: Int = 10,
-    val focusMinutes: Int = 5
+    val focusMinutes: Int = 5,
+    val breatheSeconds: Int = 20
 ) {
     fun limitFor(packageName: String): AppLimit? = limits.find { it.packageName == packageName }
 
@@ -43,7 +45,8 @@ data class AppLimitSettings(
         val FOCUS_CHOICES = listOf(5, 10, 15, 25)
         val LIMIT_RANGE = 5..240
         const val LIMIT_STEP = 5
-        const val BREATHE_SECONDS = 60
+        val BREATHE_CHOICES = listOf(15, 20, 30)
+        val BREATHE_RANGE = 10..60
     }
 }
 

@@ -43,6 +43,9 @@ class AppLimitRepositoryImpl(private val prefs: SharedPreferences) : AppLimitRep
 
     override suspend fun setFocusMinutes(minutes: Int) = update { it.copy(focusMinutes = minutes.coerceIn(1, 90)) }
 
+    override suspend fun setBreatheSeconds(seconds: Int) =
+        update { it.copy(breatheSeconds = seconds.coerceIn(AppLimitSettings.BREATHE_RANGE)) }
+
     override fun bonusMinutes(packageName: String, day: LocalDate): Int =
         bonuses(day).optInt(packageName, 0)
 
@@ -87,6 +90,7 @@ class AppLimitRepositoryImpl(private val prefs: SharedPreferences) : AppLimitRep
             putBoolean(KEY_ENABLED, next.enabled)
             putInt(KEY_UNLOCK_MINUTES, next.unlockMinutes)
             putInt(KEY_FOCUS_MINUTES, next.focusMinutes)
+            putInt(KEY_BREATHE_SECONDS, next.breatheSeconds)
             putString(KEY_LIMITS, encode(next.limits))
         }
         settings.value = next
@@ -98,7 +102,10 @@ class AppLimitRepositoryImpl(private val prefs: SharedPreferences) : AppLimitRep
             enabled = prefs.getBoolean(KEY_ENABLED, defaults.enabled),
             limits = decode(prefs.getString(KEY_LIMITS, null)),
             unlockMinutes = prefs.getInt(KEY_UNLOCK_MINUTES, defaults.unlockMinutes),
-            focusMinutes = prefs.getInt(KEY_FOCUS_MINUTES, defaults.focusMinutes)
+            focusMinutes = prefs.getInt(KEY_FOCUS_MINUTES, defaults.focusMinutes),
+            // Breathers used to be a fixed minute, so there's nothing stored to carry over
+            breatheSeconds = prefs.getInt(KEY_BREATHE_SECONDS, defaults.breatheSeconds)
+                .coerceIn(AppLimitSettings.BREATHE_RANGE)
         )
     }
 
@@ -142,6 +149,7 @@ class AppLimitRepositoryImpl(private val prefs: SharedPreferences) : AppLimitRep
         private const val KEY_LIMITS = "limits"
         private const val KEY_UNLOCK_MINUTES = "unlock_minutes"
         private const val KEY_FOCUS_MINUTES = "focus_minutes"
+        private const val KEY_BREATHE_SECONDS = "breathe_seconds"
         private const val KEY_BONUS_DAY = "bonus_day"
         private const val KEY_BONUSES = "bonuses"
         private const val KEY_PENDING_PACKAGE = "pending_package"

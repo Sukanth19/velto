@@ -81,7 +81,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.decisionexecution.app.domain.model.AppLimitSettings
 import com.decisionexecution.app.domain.model.UnlockChallenge
 import com.decisionexecution.app.domain.service.formatUsage
 import com.decisionexecution.app.presentation.theme.Spacing
@@ -94,7 +93,7 @@ private enum class Stage { LOCKED, BREATHING, UNLOCKED }
 
 /**
  * The app, how much of today went to it against its limit, and one clear way to earn more: a short
- * focus session or a one-minute breather that only counts while it's on screen.
+ * focus session or a short breather that only counts while it's on screen.
  */
 @Composable
 fun LockScreen(
@@ -104,7 +103,7 @@ fun LockScreen(
     onOpenApp: () -> Unit,
     onLeave: () -> Unit
 ) {
-    val total = AppLimitSettings.BREATHE_SECONDS
+    val total = state.breatheSeconds
     var breathing by remember { mutableStateOf(false) }
     var seconds by remember { mutableIntStateOf(0) }
     var visible by remember { mutableStateOf(true) }
@@ -194,7 +193,7 @@ fun LockScreen(
                                     icon = Icons.Rounded.Spa,
                                     title = "Earn ${state.unlockMinutes} more minutes",
                                     body = if (state.challenge == UnlockChallenge.FOCUS) "No tasks to focus on, so take a breather instead."
-                                    else "Breathe slowly with the shape for one minute.",
+                                    else "Breathe slowly with the shape for ${state.breatheSeconds} seconds.",
                                     actionIcon = Icons.Rounded.Air,
                                     action = "Start breathing",
                                     onAction = { seconds = 0; breathing = true }
@@ -470,8 +469,9 @@ private fun ChallengeCard(
 }
 
 /**
- * A soft shape that swells for four seconds and settles for six, turning slowly, with ripples
- * leaving it on each breath in and a ring that fills over the minute.
+ * A soft shape that swells for three seconds and settles for four and a half, turning slowly, with
+ * ripples leaving it on each breath in and a ring that fills over the breather. The breaths are
+ * short enough that even the quickest breather gets two whole ones.
  */
 @Composable
 private fun Breather(seconds: Int, total: Int) {
@@ -564,5 +564,5 @@ private const val STAGGER_MS = 70
 /** Eases out a touch past the end and settles back, for things landing in place */
 private val Overshoot = CubicBezierEasing(0.34f, 1.4f, 0.64f, 1f)
 private const val SPARKS = 12
-private const val BREATHE_IN_MS = 4_000
-private const val BREATHE_OUT_MS = 6_000
+private const val BREATHE_IN_MS = 3_000
+private const val BREATHE_OUT_MS = 4_500

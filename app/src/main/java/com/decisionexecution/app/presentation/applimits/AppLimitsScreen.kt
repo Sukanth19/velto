@@ -127,7 +127,8 @@ fun AppLimitsScreen(onBack: () -> Unit, viewModel: AppLimitsViewModel = hiltView
         onEdit = { editing = it },
         onAddApp = viewModel::onAddApp,
         onUnlockMinutesChanged = viewModel::onUnlockMinutesChanged,
-        onFocusMinutesChanged = viewModel::onFocusMinutesChanged
+        onFocusMinutesChanged = viewModel::onFocusMinutesChanged,
+        onBreatheSecondsChanged = viewModel::onBreatheSecondsChanged
     )
 
     editing?.let { row ->
@@ -156,7 +157,8 @@ fun AppLimitsContent(
     onEdit: (LimitRow) -> Unit,
     onAddApp: () -> Unit,
     onUnlockMinutesChanged: (Int) -> Unit,
-    onFocusMinutesChanged: (Int) -> Unit
+    onFocusMinutesChanged: (Int) -> Unit,
+    onBreatheSecondsChanged: (Int) -> Unit
 ) {
     Scaffold(
         topBar = {
@@ -230,8 +232,15 @@ fun AppLimitsContent(
                     selected = state.settings.focusMinutes,
                     onSelect = onFocusMinutesChanged
                 )
+                MinuteChoices(
+                    title = "Breathe first means breathing for",
+                    choices = AppLimitSettings.BREATHE_CHOICES,
+                    selected = state.settings.breatheSeconds,
+                    onSelect = onBreatheSecondsChanged,
+                    unit = "sec"
+                )
                 Text(
-                    "Breathe first is a one-minute breather that starts over if you leave it.",
+                    "The breather starts over if you leave it.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -454,7 +463,7 @@ private val UnlockChallenge.icon get() = when (this) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MinuteChoices(title: String, choices: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
+private fun MinuteChoices(title: String, choices: List<Int>, selected: Int, onSelect: (Int) -> Unit, unit: String = "min") {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Text(title, style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -462,7 +471,7 @@ private fun MinuteChoices(title: String, choices: List<Int>, selected: Int, onSe
                 FilterChip(
                     selected = minutes == selected,
                     onClick = { onSelect(minutes) },
-                    label = { Text("$minutes min") },
+                    label = { Text("$minutes $unit") },
                     leadingIcon = if (minutes == selected) {
                         { Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
                     } else null

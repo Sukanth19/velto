@@ -32,6 +32,7 @@ data class LockUiState(
     val challenge: UnlockChallenge = UnlockChallenge.FOCUS,
     val unlockMinutes: Int = 10,
     val focusMinutes: Int = 5,
+    val breatheSeconds: Int = 20,
     /** What the focus challenge would work on; null when there are no tasks */
     val bestTask: Task? = null,
     /** A focus session is running right now */
@@ -84,6 +85,7 @@ class LockViewModel @Inject constructor(
                     challenge = limit?.challenge ?: UnlockChallenge.BREATHE,
                     unlockMinutes = settings.unlockMinutes,
                     focusMinutes = settings.focusMinutes,
+                    breatheSeconds = settings.breatheSeconds,
                     bestTask = best,
                     focusing = session is FocusSessionState.Focusing || session is FocusSessionState.Paused,
                     focusPending = pending?.packageName == packageName,

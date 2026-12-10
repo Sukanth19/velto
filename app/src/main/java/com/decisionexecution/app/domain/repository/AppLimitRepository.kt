@@ -19,6 +19,7 @@ interface AppLimitRepository {
     suspend fun removeLimit(packageName: String)
     suspend fun setUnlockMinutes(minutes: Int)
     suspend fun setFocusMinutes(minutes: Int)
+    suspend fun setBreatheSeconds(seconds: Int)
 
     /** Extra minutes unlocks have added to [packageName] on [day] */
     fun bonusMinutes(packageName: String, day: LocalDate = LocalDate.now()): Int
