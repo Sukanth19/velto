@@ -44,9 +44,12 @@ class TaskAlarmScheduler @Inject constructor(
 
     fun start(scope: CoroutineScope) {
         scope.launch {
-            taskRepository.getAllTasks().collect { tasks -> runCatching { sync(tasks, force = false) } }
+            taskRepository.getAllTasks().collect { tasks -> runCatching { follow(tasks) } }
         }
     }
+
+    /** Brings the booked alarms in line with [tasks], changing only what differs */
+    internal suspend fun follow(tasks: List<Task>) = sync(tasks, force = false)
 
     /** Books every alarm again from scratch: after a reboot, a clock change or a permission change */
     suspend fun resync() = sync(taskRepository.getAllTasks().first(), force = true)

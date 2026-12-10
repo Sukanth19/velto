@@ -11,8 +11,6 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -50,11 +48,9 @@ class TaskAlarmSchedulerTest {
         date.atTime(minute / 60, minute % 60).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
     @Test
-    fun `books a clock alarm for each task with one, and follows the list as it changes`() = runTest(UnconfinedTestDispatcher()) {
+    fun `books a clock alarm for each task with one, and follows the list as it changes`() = runTest {
         val scheduler = TaskAlarmScheduler(context, repository)
-        scheduler.start(backgroundScope)
-        tasks.value = listOf(task("essay", 9 * 60), task("no-alarm", null), task("past", 9 * 60, LocalDate.now().minusDays(1)))
-        advanceUntilIdle()
+        scheduler.follow(listOf(task("essay", 9 * 60), task("no-alarm", null), task("past", 9 * 60, LocalDate.now().minusDays(1))))
 
         val booked = alarms.scheduledAlarms.single()
         assertEquals(at(9 * 60), booked.triggerAtMs)
@@ -62,13 +58,11 @@ class TaskAlarmSchedulerTest {
         assertNotNull(booked.alarmClockInfo)
 
         // Moving the time moves the alarm
-        tasks.value = listOf(task("essay", 18 * 60))
-        advanceUntilIdle()
+        scheduler.follow(listOf(task("essay", 18 * 60)))
         assertEquals(listOf(at(18 * 60)), alarms.scheduledAlarms.map { it.triggerAtMs })
 
         // Done or deleted, it leaves the list and the alarm goes
-        tasks.value = emptyList()
-        advanceUntilIdle()
+        scheduler.follow(emptyList())
         assertTrue(alarms.scheduledAlarms.isEmpty())
     }
 
