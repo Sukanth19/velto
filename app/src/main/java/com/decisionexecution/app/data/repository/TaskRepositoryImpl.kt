@@ -104,7 +104,9 @@ class TaskRepositoryImpl @Inject constructor(
             recurrence = recurrence?.let { name -> Recurrence.entries.find { it.name == name } },
             estimateMinutes = estimateMinutes,
             dodges = dodges,
-            snoozedUntil = snoozedUntil?.let(LocalDate::ofEpochDay)
+            snoozedUntil = snoozedUntil?.let(LocalDate::ofEpochDay),
+            // A damaged time is dropped rather than failing the whole list
+            alarmMinute = alarmMinute?.takeIf { it in 0 until 24 * 60 }
         )
     }
     
@@ -126,7 +128,8 @@ class TaskRepositoryImpl @Inject constructor(
             recurrence = recurrence?.name,
             estimateMinutes = estimateMinutes,
             dodges = dodges,
-            snoozedUntil = snoozedUntil?.toEpochDay()
+            snoozedUntil = snoozedUntil?.toEpochDay(),
+            alarmMinute = alarmMinute
         )
     }
 }

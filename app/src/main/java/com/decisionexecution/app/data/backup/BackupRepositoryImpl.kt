@@ -160,7 +160,9 @@ class BackupRepositoryImpl @Inject constructor(
                     // Format 2 and older backups have none of these
                     estimateMinutes = if (it.isNull("estimateMinutes")) null else it.getInt("estimateMinutes"),
                     dodges = it.optInt("dodges", 0),
-                    snoozedUntil = if (it.isNull("snoozedUntil")) null else it.getLong("snoozedUntil")
+                    snoozedUntil = if (it.isNull("snoozedUntil")) null else it.getLong("snoozedUntil"),
+                    // Backups from before alarms have none
+                    alarmMinute = if (it.isNull("alarmMinute")) null else it.optInt("alarmMinute").takeIf { m -> m in 0 until 24 * 60 }
                 )
             }
         val taskIds = tasks.map { it.id }.toSet()
@@ -220,7 +222,7 @@ private fun TaskEntity.toJson() = JSONObject()
     .put("isCompleted", isCompleted).put("completedAt", completedAt ?: JSONObject.NULL)
     .put("dueDate", dueDate ?: JSONObject.NULL).put("recurrence", recurrence ?: JSONObject.NULL)
     .put("estimateMinutes", estimateMinutes ?: JSONObject.NULL).put("dodges", dodges)
-    .put("snoozedUntil", snoozedUntil ?: JSONObject.NULL)
+    .put("snoozedUntil", snoozedUntil ?: JSONObject.NULL).put("alarmMinute", alarmMinute ?: JSONObject.NULL)
 
 private fun TaskCompletionEntity.toJson() = JSONObject()
     .put("id", id).put("taskId", taskId).put("taskTitle", taskTitle).put("completedAt", completedAt)

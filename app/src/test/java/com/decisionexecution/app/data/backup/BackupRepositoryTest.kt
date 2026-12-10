@@ -62,7 +62,7 @@ class BackupRepositoryTest {
         val dao = source.backupDao()
         dao.insertTasks(
             listOf(
-                TaskEntity("t-1", "Write essay", "Draft first", "SCHOOL", 4, 5, "HIGH", "DEEP_WORK", 10, dueDate = 20_100, recurrence = "WEEKLY"),
+                TaskEntity("t-1", "Write essay", "Draft first", "SCHOOL", 4, 5, "HIGH", "DEEP_WORK", 10, dueDate = 20_100, recurrence = "WEEKLY", alarmMinute = 17 * 60 + 30),
                 TaskEntity("t-2", "Done thing", null, "WORK", 2, 2, "LOW", null, 11, isCompleted = true, completedAt = 99)
             )
         )

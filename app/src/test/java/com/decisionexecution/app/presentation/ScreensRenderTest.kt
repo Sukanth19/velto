@@ -54,6 +54,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
@@ -253,6 +254,44 @@ class ScreensRenderTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Title is required").assertIsDisplayed()
         save("add_task_error")
+    }
+
+    @Test
+    fun addTaskAlarmShowsWhenItRings() {
+        val getTask = mockk<GetTaskByIdUseCase>()
+        val viewModel = AddEditTaskViewModel(SavedStateHandle(), getTask, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), taskRepositoryWithSteps(), noCalibration(), FakeCalendarRepository(), noCalendarSync())
+        viewModel.onDueDateChange(java.time.LocalDate.now().plusDays(1))
+        viewModel.onAlarmTimeChange(18 * 60 + 30)
+
+        render("add_task_alarm") { AddEditTaskScreen({}, viewModel) }
+        composeRule.onNodeWithText("Rings tomorrow").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("6:30 PM").assertIsDisplayed()
+        save("add_task_alarm")
+    }
+
+    @Test
+    fun alarmScreenRings() {
+        render("alarm") {
+            com.decisionexecution.app.presentation.alarm.AlarmScreen("Submit the history essay", "6:30 PM", {}, {}, {})
+        }
+        composeRule.mainClock.autoAdvance = false
+        composeRule.mainClock.advanceTimeBy(300)
+        composeRule.onNodeWithText("Submit the history essay").assertIsDisplayed()
+        composeRule.onNodeWithText("Slide to mark done").assertIsDisplayed()
+        composeRule.onNodeWithText("Snooze 10 min").assertIsDisplayed()
+        save("alarm_ringing")
+    }
+
+    @Test
+    fun alarmScreenSlideIsAButtonForAccessibility() {
+        var done = false
+        render("alarm_dark", ThemeMode.DARK) {
+            com.decisionexecution.app.presentation.alarm.AlarmScreen("Call the bank", null, { done = true }, {}, {})
+        }
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Slide to mark done"))
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        assert(done)
     }
 
     @Test

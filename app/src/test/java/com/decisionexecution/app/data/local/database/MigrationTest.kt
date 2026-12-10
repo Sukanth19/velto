@@ -113,6 +113,27 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun `migrating 5 to 6 adds alarms, off for every existing task`() {
+        helper.createDatabase(DB_NAME, 5).use { db ->
+            db.execSQL(
+                "INSERT INTO tasks (id, title, description, category, urgency, importance, effort, energyTag, createdAt, isCompleted, completedAt, dueDate, recurrence, estimateMinutes, dodges, snoozedUntil) " +
+                    "VALUES ('t-1', 'Keep me', NULL, 'WORK', 3, 4, 'LOW', NULL, 1, 0, NULL, 20000, 'WEEKLY', 25, 2, NULL)"
+            )
+        }
+
+        // Validates the migrated schema against 6.json
+        val db = helper.runMigrationsAndValidate(DB_NAME, 6, true, MIGRATION_5_6)
+
+        db.query("SELECT title, dueDate, dodges, alarmMinute FROM tasks").use {
+            it.moveToFirst()
+            it.getString(0) shouldBe "Keep me"
+            it.getLong(1) shouldBe 20000
+            it.getInt(2) shouldBe 2
+            it.isNull(3) shouldBe true
+        }
+    }
+
     private companion object {
         const val DB_NAME = "migration-test"
     }

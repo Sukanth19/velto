@@ -22,5 +22,6 @@ data class TaskEntity(
     val recurrence: String? = null, // "DAILY", "WEEKDAYS", "WEEKLY", "MONTHLY", or null
     val estimateMinutes: Int? = null,
     @ColumnInfo(defaultValue = "0") val dodges: Int = 0,
-    val snoozedUntil: Long? = null // epoch day
+    val snoozedUntil: Long? = null, // epoch day
+    val alarmMinute: Int? = null // minute of the day the alarm rings on the due date
 )

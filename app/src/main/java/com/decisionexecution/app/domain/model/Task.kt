@@ -21,11 +21,14 @@ data class Task(
     /** Times the user passed on it (Not now, spin again, quitting focus early) since they last got stuck in */
     val dodges: Int = 0,
     /** Hidden from Just Start until this day, after a Not now */
-    val snoozedUntil: LocalDate? = null
+    val snoozedUntil: LocalDate? = null,
+    /** An alarm rings at this minute of the day on the due date; null for no alarm */
+    val alarmMinute: Int? = null
 ) {
     init {
         require(urgency in 1..5) { "Urgency must be between 1 and 5" }
         require(importance in 1..5) { "Importance must be between 1 and 5" }
+        require(alarmMinute == null || alarmMinute in 0 until 24 * 60) { "Alarm must be a minute of the day" }
     }
 
     fun isSnoozed(today: LocalDate): Boolean = snoozedUntil?.isAfter(today) == true

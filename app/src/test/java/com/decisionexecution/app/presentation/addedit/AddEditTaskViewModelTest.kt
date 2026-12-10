@@ -209,6 +209,58 @@ class AddEditTaskViewModelTest : StringSpec({
         viewModel.uiState.value.isSaved shouldBe true
         viewModel.uiState.value.error shouldBe null
     }
+
+    "turning the alarm on for an undated task picks the next hour and the day it comes round" {
+        val viewModel = createViewModel()
+        val now = java.time.LocalDateTime.of(2026, 12, 10, 14, 20)
+
+        viewModel.onAlarmChange(true, now)
+
+        viewModel.uiState.value.alarmMinute shouldBe 15 * 60
+        viewModel.uiState.value.dueDate shouldBe LocalDate.of(2026, 12, 10)
+
+        viewModel.onAlarmTimeChange(8 * 60, now)
+        viewModel.uiState.value.alarmMinute shouldBe 8 * 60
+        // The date picked when the alarm went on stays; the time just moves
+        viewModel.uiState.value.dueDate shouldBe LocalDate.of(2026, 12, 10)
+    }
+
+    "an alarm late in the evening goes on tomorrow when there's no due date" {
+        val viewModel = createViewModel()
+        viewModel.onAlarmChange(true, java.time.LocalDateTime.of(2026, 12, 10, 23, 30))
+        viewModel.uiState.value.alarmMinute shouldBe 9 * 60
+        viewModel.uiState.value.dueDate shouldBe LocalDate.of(2026, 12, 11)
+    }
+
+    "clearing the due date turns the alarm off, unless the task repeats" {
+        val viewModel = createViewModel()
+        viewModel.onDueDateChange(LocalDate.of(2026, 12, 12))
+        viewModel.onAlarmTimeChange(18 * 60)
+        viewModel.onDueDateChange(null)
+        viewModel.uiState.value.alarmMinute shouldBe null
+
+        viewModel.onRecurrenceChange(Recurrence.DAILY)
+        viewModel.onAlarmTimeChange(7 * 60)
+        viewModel.onDueDateChange(null)
+        viewModel.uiState.value.alarmMinute shouldBe 7 * 60
+    }
+
+    "the alarm is saved with the task and loaded back when editing" {
+        val create = mockk<CreateTaskUseCase>(relaxed = true)
+        val viewModel = createViewModel(create = create)
+        viewModel.onTitleChange("Submit essay")
+        viewModel.onDueDateChange(LocalDate.of(2026, 12, 12))
+        viewModel.onAlarmTimeChange(17 * 60 + 30)
+        viewModel.onSave()
+
+        val saved = slot<Task>()
+        coVerify { create(capture(saved)) }
+        saved.captured.alarmMinute shouldBe 17 * 60 + 30
+        saved.captured.dueDate shouldBe LocalDate.of(2026, 12, 12)
+
+        val edited = createViewModel(taskId = saved.captured.id, existing = saved.captured)
+        edited.uiState.value.alarmMinute shouldBe 17 * 60 + 30
+    }
 })
 
 private fun createViewModel(

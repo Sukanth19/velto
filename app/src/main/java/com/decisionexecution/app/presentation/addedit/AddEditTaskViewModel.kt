@@ -11,6 +11,9 @@ import com.decisionexecution.app.domain.model.Recurrence
 import com.decisionexecution.app.domain.model.Subtask
 import com.decisionexecution.app.domain.repository.TaskRepository
 import java.time.LocalDate
+import java.time.LocalDateTime
+import com.decisionexecution.app.domain.service.alarmDateFor
+import com.decisionexecution.app.domain.service.defaultAlarmMinute
 import com.decisionexecution.app.domain.repository.InboxRepository
 import com.decisionexecution.app.domain.repository.CalendarRepository
 import com.decisionexecution.app.domain.usecase.CalendarSyncUseCase
@@ -50,6 +53,8 @@ data class AddEditTaskUiState(
     val calendarLinked: Boolean = false,
     /** Put this task on the linked calendar when saved; on by default for new tasks once a calendar is linked */
     val addToCalendar: Boolean = false,
+    /** The alarm rings at this minute of the day on the due date; null for no alarm */
+    val alarmMinute: Int? = null,
     val titleError: String? = null,
     val error: String? = null,
     val isSaved: Boolean = false
@@ -112,6 +117,7 @@ class AddEditTaskViewModel @Inject constructor(
                         dueDate = task.dueDate,
                         recurrence = task.recurrence,
                         estimateMinutes = task.estimateMinutes,
+                        alarmMinute = task.alarmMinute,
                         steps = taskRepository.getSubtasks(task.id).first()
                     )
                 }
@@ -126,11 +132,29 @@ class AddEditTaskViewModel @Inject constructor(
     fun onImportanceChange(value: Int) = _uiState.update { it.copy(importance = value.coerceIn(1, 5)) }
     fun onEffortChange(value: TaskEffort) = _uiState.update { it.copy(effort = value) }
     fun onEnergyTagChange(value: EnergyTag?) = _uiState.update { it.copy(energyTag = value) }
-    fun onDueDateChange(value: LocalDate?) = _uiState.update { it.copy(dueDate = value) }
+    fun onDueDateChange(value: LocalDate?) = _uiState.update { state ->
+        // An alarm needs a day to ring on, so clearing the date (with nothing repeating) turns it off
+        val keepAlarm = value != null || state.recurrence != null
+        state.copy(dueDate = value, alarmMinute = if (keepAlarm) state.alarmMinute else null)
+    }
     fun onRecurrenceChange(value: Recurrence?) = _uiState.update { it.copy(recurrence = value) }
     fun onEstimateChange(value: Int?) = _uiState.update { it.copy(estimateMinutes = value) }
     fun onStepDraftChange(value: String) = _uiState.update { it.copy(stepDraft = value) }
     fun onAddToCalendarChange(value: Boolean) = _uiState.update { it.copy(addToCalendar = value) }
+
+    /**
+     * Turning the alarm on picks a sensible time, and for a task with no date, the next day that
+     * time comes round, so there's always a day for it to ring on.
+     */
+    fun onAlarmChange(on: Boolean, now: LocalDateTime = LocalDateTime.now()) = _uiState.update { state ->
+        if (!on) return@update state.copy(alarmMinute = null)
+        val minute = state.alarmMinute ?: defaultAlarmMinute(now, state.dueDate)
+        state.copy(alarmMinute = minute, dueDate = state.dueDate ?: alarmDateFor(now, minute))
+    }
+
+    fun onAlarmTimeChange(minuteOfDay: Int, now: LocalDateTime = LocalDateTime.now()) = _uiState.update { state ->
+        state.copy(alarmMinute = minuteOfDay, dueDate = state.dueDate ?: alarmDateFor(now, minuteOfDay))
+    }
 
     fun onAddStep() {
         val title = _uiState.value.stepDraft.trim()
@@ -161,13 +185,16 @@ class AddEditTaskViewModel @Inject constructor(
                     effort = state.effort,
                     energyTag = state.energyTag,
                     createdAt = existing?.createdAt ?: System.currentTimeMillis(),
-                    // A repeating task needs a date to repeat from; start today
-                    dueDate = state.dueDate ?: LocalDate.now().takeIf { state.recurrence != null },
+                    // A repeating task needs a date to repeat from; start today. So does an alarm, to ring on
+                    dueDate = state.dueDate
+                        ?: state.alarmMinute?.let { alarmDateFor(LocalDateTime.now(), it) }
+                        ?: LocalDate.now().takeIf { state.recurrence != null },
                     recurrence = state.recurrence,
                     estimateMinutes = state.estimateMinutes,
                     // Editing doesn't wipe the dodge history or a snooze
                     dodges = existing?.dodges ?: 0,
-                    snoozedUntil = existing?.snoozedUntil
+                    snoozedUntil = existing?.snoozedUntil,
+                    alarmMinute = state.alarmMinute
                 )
                 if (existing != null) updateTaskUseCase(task) else createTaskUseCase(task)
                 // Also catches a step typed but never added with the + button

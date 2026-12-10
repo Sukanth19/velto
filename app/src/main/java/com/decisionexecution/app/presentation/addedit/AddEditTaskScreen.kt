@@ -12,6 +12,20 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import android.text.format.DateFormat
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.decisionexecution.app.domain.service.formatMinuteOfDay
+import com.decisionexecution.app.presentation.alarm.AlarmPermission
+import java.time.LocalTime
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -120,6 +134,12 @@ fun AddEditTaskScreen(
             if (uiState.dueDate != null || uiState.recurrence != null) {
                 CalendarToggle(uiState.calendarLinked, uiState.addToCalendar, viewModel::onAddToCalendarChange)
             }
+            AlarmToggle(
+                minuteOfDay = uiState.alarmMinute,
+                dueDate = uiState.dueDate,
+                onToggle = { viewModel.onAlarmChange(it) },
+                onTimeChange = { viewModel.onAlarmTimeChange(it) }
+            )
 
             StepsEditor(
                 steps = uiState.steps,
@@ -190,6 +210,106 @@ private fun CalendarToggle(linked: Boolean, checked: Boolean, onChange: (Boolean
         Spacer(Modifier.width(Spacing.md))
         Switch(checked = checked, onCheckedChange = onChange)
     }
+}
+
+/**
+ * An alarm that rings on the due date at a set time, loud like a clock alarm, until the task is
+ * marked done, snoozed or dismissed. Underneath, whatever Android still needs allowing for it.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AlarmToggle(minuteOfDay: Int?, dueDate: LocalDate?, onToggle: (Boolean) -> Unit, onTimeChange: (Int) -> Unit) {
+    val context = LocalContext.current
+    val use24Hour = remember { DateFormat.is24HourFormat(context) }
+    var picking by remember { mutableStateOf(false) }
+    var missing by remember { mutableStateOf(emptyList<AlarmPermission>()) }
+    // Checked again on coming back from settings
+    LifecycleResumeEffect(Unit) {
+        missing = AlarmPermission.missing(context)
+        onPauseOrDispose { }
+    }
+    val on = minuteOfDay != null
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Alarm", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    if (on && dueDate != null) alarmSummary(dueDate)
+                    else "Rings like a clock alarm until you mark it done",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.width(Spacing.sm))
+            AnimatedVisibility(on, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
+                FilledTonalButton(onClick = { picking = true }, shapes = ButtonDefaults.shapes()) {
+                    Icon(Icons.Rounded.Alarm, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(Spacing.xs))
+                    Text(minuteOfDay?.let { formatMinuteOfDay(it, use24Hour) }.orEmpty())
+                }
+            }
+            Spacer(Modifier.width(Spacing.sm))
+            Switch(
+                checked = on,
+                onCheckedChange = { checked ->
+                    onToggle(checked)
+                    // Straight to choosing the time, since the one picked for them is only a guess
+                    if (checked) picking = true
+                }
+            )
+        }
+        val passed = on && dueDate == LocalDate.now() && LocalTime.now() >= LocalTime.of(minuteOfDay!! / 60, minuteOfDay % 60)
+        AnimatedVisibility(passed) {
+            Text(
+                "That time has already passed today, so it won't ring",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+        AnimatedVisibility(on && missing.isNotEmpty()) {
+            missing.firstOrNull()?.let { permission ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.large)
+                        .background(MaterialTheme.colorScheme.secondaryContainer)
+                        .padding(start = Spacing.md, end = Spacing.xs, top = Spacing.xs, bottom = Spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(permission.title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        Text(permission.body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    }
+                    TextButton(onClick = { runCatching { context.startActivity(permission.settingsIntent(context)) } }) { Text("Allow") }
+                }
+            }
+        }
+    }
+    if (picking && minuteOfDay != null) {
+        val state = rememberTimePickerState(minuteOfDay / 60, minuteOfDay % 60, use24Hour)
+        AlertDialog(
+            onDismissRequest = { picking = false },
+            title = { Text("Ring at") },
+            text = { TimePicker(state) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onTimeChange(state.hour * 60 + state.minute)
+                    picking = false
+                }) { Text("Set") }
+            },
+            dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } }
+        )
+    }
+}
+
+/** "Rings today", "Rings tomorrow", "Rings Fri 12 Dec"; the time is on the button beside it */
+internal fun alarmSummary(date: LocalDate, today: LocalDate = LocalDate.now()): String {
+    val day = when (date) {
+        today -> "today"
+        today.plusDays(1) -> "tomorrow"
+        else -> date.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM"))
+    }
+    return "Rings $day"
 }
 
 /** Quick picks for the common cases, and a calendar for anything else */
