@@ -24,6 +24,9 @@ import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import com.decisionexecution.app.presentation.components.label
 import com.decisionexecution.app.presentation.navigation.sharedTaskTitle
+import com.decisionexecution.app.presentation.navigation.sharedTaskCard
+import com.decisionexecution.app.presentation.navigation.sharedTaskDue
+import androidx.compose.foundation.background
 import com.decisionexecution.app.presentation.theme.Spacing
 import java.text.DateFormat
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -141,12 +144,14 @@ private fun TaskDetailContent(
     Column(
         modifier
             .fillMaxSize()
+            .sharedTaskCard(task.id, RoundedCornerShape(0.dp))
+            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
             .padding(Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
         Text(task.title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.sharedTaskTitle(task.id))
-        task.dueDate?.let { DueChip(it, recurrence = task.recurrence) }
+        task.dueDate?.let { DueChip(it, recurrence = task.recurrence, modifier = Modifier.sharedTaskDue(task.id)) }
         task.description?.let {
             Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

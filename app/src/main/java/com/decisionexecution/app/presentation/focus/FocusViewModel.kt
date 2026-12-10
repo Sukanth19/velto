@@ -40,7 +40,8 @@ sealed class FocusUiState {
         val remainingSeconds: Int,
         val totalSeconds: Int,
         val isPaused: Boolean,
-        val isStarter: Boolean = false
+        val isStarter: Boolean = false,
+        val taskId: String = ""
     ) : FocusUiState()
 
     data class Break(
@@ -56,14 +57,16 @@ fun FocusSessionState.toUiState(): FocusUiState = when (this) {
         remainingSeconds = (totalSeconds - elapsedSeconds).coerceAtLeast(0),
         totalSeconds = totalSeconds,
         isPaused = false,
-        isStarter = isStarter
+        isStarter = isStarter,
+        taskId = task.id
     )
     is FocusSessionState.Paused -> FocusUiState.Focus(
         taskTitle = task.title,
         remainingSeconds = (totalSeconds - elapsedSeconds).coerceAtLeast(0),
         totalSeconds = totalSeconds,
         isPaused = true,
-        isStarter = isStarter
+        isStarter = isStarter,
+        taskId = task.id
     )
     is FocusSessionState.Breaking -> FocusUiState.Break(
         remainingSeconds = (totalSeconds - elapsedSeconds).coerceAtLeast(0),

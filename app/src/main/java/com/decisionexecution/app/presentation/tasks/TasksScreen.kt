@@ -72,6 +72,7 @@ import com.decisionexecution.app.presentation.components.hint
 import com.decisionexecution.app.presentation.components.label
 import com.decisionexecution.app.presentation.components.quadrant
 import com.decisionexecution.app.presentation.navigation.sharedTaskTitle
+import com.decisionexecution.app.presentation.navigation.sharedTaskCard
 import com.decisionexecution.app.presentation.theme.Spacing
 
 /**
@@ -347,6 +348,7 @@ private fun SwipeableTaskCard(
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 2.dp,
                 modifier = Modifier
+                    .sharedTaskCard(task.id, shape)
                     .fillMaxWidth()
                     .clip(shape)
                     .clickable(onClick = onClick)

@@ -167,6 +167,13 @@ private val tabRoutes = TopLevelTab.entries.map { it.route }.toSet()
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean =
     initialState.destination.route in tabRoutes && targetState.destination.route in tabRoutes
 
+/** To or from a task's detail, where the card itself grows into the screen, so the screens only fade */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTaskMorph(): Boolean =
+    initialState.destination.route == Routes.TASK_DETAIL || targetState.destination.route == Routes.TASK_DETAIL
+
+private val morphEnter: EnterTransition = fadeIn(tween(220, delayMillis = 60))
+private val morphExit: ExitTransition = fadeOut(tween(180))
+
 // Tabs fade through: the old one gets out of the way fast, the new one grows in slightly.
 // The navigation default is a 700ms crossfade, which is what made switching feel sluggish.
 private val tabEnter: EnterTransition =
@@ -220,10 +227,10 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
                     navController = navController,
                     startDestination = Routes.HOME,
                     modifier = Modifier.padding(padding).consumeWindowInsets(padding),
-                    enterTransition = { if (isTabSwitch()) tabEnter else pushEnter },
-                    exitTransition = { if (isTabSwitch()) tabExit else pushExit },
-                    popEnterTransition = { if (isTabSwitch()) tabEnter else popEnter },
-                    popExitTransition = { if (isTabSwitch()) tabExit else popExit }
+                    enterTransition = { if (isTabSwitch()) tabEnter else if (isTaskMorph()) morphEnter else pushEnter },
+                    exitTransition = { if (isTabSwitch()) tabExit else if (isTaskMorph()) morphExit else pushExit },
+                    popEnterTransition = { if (isTabSwitch()) tabEnter else if (isTaskMorph()) morphEnter else popEnter },
+                    popExitTransition = { if (isTabSwitch()) tabExit else if (isTaskMorph()) morphExit else popExit }
                 ) {
                     screen(Routes.HOME) {
                         HomeScreen(

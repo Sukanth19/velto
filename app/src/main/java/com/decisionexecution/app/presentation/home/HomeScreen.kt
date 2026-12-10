@@ -63,6 +63,8 @@ import com.decisionexecution.app.presentation.components.moodLabel
 import com.decisionexecution.app.presentation.journal.MoodCheckInCard
 import com.decisionexecution.app.presentation.progress.LevelBadge
 import com.decisionexecution.app.presentation.navigation.sharedTaskTitle
+import com.decisionexecution.app.presentation.navigation.sharedTaskCard
+import com.decisionexecution.app.presentation.navigation.sharedTaskDue
 import com.decisionexecution.app.presentation.theme.Spacing
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -487,6 +489,7 @@ private fun HeroCard(
     val scheme = MaterialTheme.colorScheme
     Box(
         Modifier
+            .sharedTaskCard(task.id, RoundedCornerShape(28.dp))
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
             .background(Brush.linearGradient(listOf(scheme.primaryContainer, scheme.tertiaryContainer)))
@@ -497,7 +500,7 @@ private fun HeroCard(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("UP NEXT", style = MaterialTheme.typography.labelSmall, color = scheme.onPrimaryContainer.copy(alpha = 0.7f))
                 QuadrantBadge(task.quadrant)
-                task.dueDate?.let { com.decisionexecution.app.presentation.components.DueChip(it, recurrence = task.recurrence) }
+                task.dueDate?.let { com.decisionexecution.app.presentation.components.DueChip(it, recurrence = task.recurrence, modifier = Modifier.sharedTaskDue(task.id)) }
             }
             Text(
                 task.title,

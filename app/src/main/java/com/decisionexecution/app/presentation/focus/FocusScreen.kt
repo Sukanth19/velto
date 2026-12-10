@@ -1,5 +1,6 @@
 package com.decisionexecution.app.presentation.focus
 
+import com.decisionexecution.app.presentation.navigation.sharedTaskTitle
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -155,7 +156,9 @@ private fun FocusContent(
             style = MaterialTheme.typography.headlineMedium,
             textAlign = TextAlign.Center,
             maxLines = 3,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            // Flies in from the Up next card on Home when Just Start opens a session
+            modifier = if (state.taskId.isNotEmpty()) Modifier.sharedTaskTitle(state.taskId) else Modifier
         )
         if (steps.isNotEmpty()) NextStepCard(steps, onStepDone)
         // The wave goes flat while paused, so the ring itself shows the timer has stopped
