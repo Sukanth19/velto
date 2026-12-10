@@ -191,4 +191,6 @@ tasks.withType<Test> {
     systemProperty("propIterations", project.findProperty("propIterations") ?: "100")
     // -PstoreAssets=true renders the Play Store images into fastlane/metadata
     systemProperty("storeAssets", project.findProperty("storeAssets") ?: "false")
+    // -PwidgetAssets=true writes the widget icons and picker thumbnails into res
+    systemProperty("widgetAssets", project.findProperty("widgetAssets") ?: "false")
 }
