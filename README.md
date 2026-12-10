@@ -34,7 +34,7 @@
 - **Week in review**: wins, trends against last week, your best focus hours and one suggestion, shareable as an image
 - **Progress**: XP, levels, achievements and a plant that grows as you level up. Levelling up unlocks new colour palettes and plants (sunflower, cactus, bonsai)
 - **Themes**: wallpaper colours or six built-in palettes (unlocked as you level up), light, dark or system, and a pure black mode for OLED screens
-- **Widgets**: next task, focus timer, today, top tasks, habits, mood, quick capture and level
+- **Widgets**: next task, focus timer, today, top tasks, habits, mood, quick capture and level, in Velto's palette with expressive shapes, tick circles and proper previews in the widget picker
 - **Private**: no account, no tracking. Calendar events go through the phone's own calendar, so there's no Google sign-in in the app. Data stays on the phone, with export/import and Android backup. See the [privacy policy](docs/PRIVACY.md)
 
 ## Tech
@@ -76,4 +76,10 @@ The listing text and images live in `fastlane/metadata/android/en-US`. The image
 
 ```bash
 ./gradlew testDebugUnitTest --tests '*StoreAssetsTest*' -PstoreAssets=true
+```
+
+The widget icons, shapes and picker thumbnails are generated the same way:
+
+```bash
+./gradlew testDebugUnitTest --tests '*WidgetIconsTest*' --tests '*WidgetThumbnailsTest*' -PwidgetAssets=true
 ```
