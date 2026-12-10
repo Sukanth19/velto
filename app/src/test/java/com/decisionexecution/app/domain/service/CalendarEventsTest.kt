@@ -31,6 +31,21 @@ class CalendarEventsTest : StringSpec({
         event.reminderMinutesBefore shouldBe 15 * 60
     }
 
+    "a task with an alarm becomes an event at that time, reminded relative to its start" {
+        val event = calendarEventFor(studyForTest.copy(alarmMinute = 18 * 60), CalendarReminder.MORNING_BEFORE)!!
+
+        event.isAllDay shouldBe false
+        event.startMinute shouldBe 18 * 60
+        // The day before at 9 AM is 33 hours before 6 PM
+        event.reminderMinutesBefore shouldBe 33 * 60
+    }
+
+    "a timed event lasts half an hour in the phone's time zone" {
+        val (start, end) = timedEventMillis(monday, 18 * 60 + 30, ZoneOffset.ofHours(5))
+        start shouldBe monday.atTime(18, 30).toInstant(ZoneOffset.ofHours(5)).toEpochMilli()
+        (end - start) shouldBe 30 * 60_000L
+    }
+
     "a task without a due date has no event" {
         calendarEventFor(studyForTest.copy(dueDate = null), CalendarReminder.MORNING_BEFORE) shouldBe null
     }

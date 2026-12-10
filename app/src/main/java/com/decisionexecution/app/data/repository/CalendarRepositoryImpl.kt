@@ -15,6 +15,8 @@ import com.decisionexecution.app.domain.model.DeviceCalendar
 import com.decisionexecution.app.domain.repository.CalendarRepository
 import com.decisionexecution.app.domain.service.allDayEndMillis
 import com.decisionexecution.app.domain.service.allDayStartMillis
+import com.decisionexecution.app.domain.service.timedEventMillis
+import java.time.ZoneId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -90,10 +92,21 @@ class CalendarRepositoryImpl(
             put(Events.CALENDAR_ID, calendarId)
             put(Events.TITLE, event.title)
             put(Events.DESCRIPTION, event.description)
-            put(Events.DTSTART, allDayStartMillis(event.date))
-            put(Events.DTEND, allDayEndMillis(event.date))
-            put(Events.ALL_DAY, 1)
-            put(Events.EVENT_TIMEZONE, "UTC")
+            val start = event.startMinute
+            if (start == null) {
+                put(Events.DTSTART, allDayStartMillis(event.date))
+                put(Events.DTEND, allDayEndMillis(event.date))
+                put(Events.ALL_DAY, 1)
+                put(Events.EVENT_TIMEZONE, "UTC")
+            } else {
+                // At the alarm time, wherever the phone is
+                val zone = ZoneId.systemDefault()
+                val (from, to) = timedEventMillis(event.date, start, zone)
+                put(Events.DTSTART, from)
+                put(Events.DTEND, to)
+                put(Events.ALL_DAY, 0)
+                put(Events.EVENT_TIMEZONE, zone.id)
+            }
         }
         val updated = existing != null && existing.calendarId == calendarId &&
             resolver.update(Events.CONTENT_URI, values, MATCH_EVENT, existing.matchArgs()) > 0

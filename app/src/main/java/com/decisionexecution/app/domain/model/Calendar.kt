@@ -12,8 +12,8 @@ data class DeviceCalendar(
 )
 
 /**
- * When the calendar app should remind about a task. Tasks are all-day events on their due date,
- * so each reminder is a number of days before at a time of day.
+ * When the calendar app should remind about a task. Tasks are all-day events on their due date
+ * (or timed, at their alarm), so each reminder is a number of days before at a time of day.
  */
 enum class CalendarReminder(val label: String, val daysBefore: Int, val minuteOfDay: Int) {
     NONE("No reminder", 0, 0),
@@ -27,7 +27,14 @@ enum class CalendarReminder(val label: String, val daysBefore: Int, val minuteOf
      * date; null for no reminder. The day before at 9 AM is 15 hours before that midnight.
      */
     val minutesBefore: Int?
-        get() = if (this == NONE) null else daysBefore * 24 * 60 - minuteOfDay
+        get() = minutesBeforeStart(null)
+
+    /**
+     * Minutes before an event starting at [startMinute] on its day (midnight when null, as for an
+     * all-day event); null for no reminder. The day before at 9 AM is 33 hours before a 6 PM start.
+     */
+    fun minutesBeforeStart(startMinute: Int?): Int? =
+        if (this == NONE) null else daysBefore * 24 * 60 - minuteOfDay + (startMinute ?: 0)
 }
 
 /** Where tasks go on the calendar; [calendar] is null until the user links one */
@@ -38,10 +45,16 @@ data class CalendarSettings(
     val isLinked: Boolean get() = calendar != null
 }
 
-/** An all-day calendar event for a task, ready to write to a calendar */
+/**
+ * A calendar event for a task, ready to write to a calendar: all day, or at [startMinute] on
+ * [date] when the task has an alarm.
+ */
 data class CalendarEvent(
     val title: String,
     val description: String?,
     val date: LocalDate,
-    val reminderMinutesBefore: Int?
-)
+    val reminderMinutesBefore: Int?,
+    val startMinute: Int? = null
+) {
+    val isAllDay: Boolean get() = startMinute == null
+}

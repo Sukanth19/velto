@@ -132,7 +132,7 @@ fun AddEditTaskScreen(
                 viewModel::onRecurrenceChange
             )
             if (uiState.dueDate != null || uiState.recurrence != null) {
-                CalendarToggle(uiState.calendarLinked, uiState.addToCalendar, viewModel::onAddToCalendarChange)
+                CalendarToggle(uiState.calendarLinked, uiState.addToCalendar, uiState.alarmMinute, viewModel::onAddToCalendarChange)
             }
             AlarmToggle(
                 minuteOfDay = uiState.alarmMinute,
@@ -189,7 +189,8 @@ private fun EstimatePicker(estimate: Int?, calibration: EstimateCalibration?, on
  * Without a linked calendar it points to where to link one.
  */
 @Composable
-private fun CalendarToggle(linked: Boolean, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun CalendarToggle(linked: Boolean, checked: Boolean, alarmMinute: Int?, onChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
     if (!linked) {
         Text(
             "Link Google Calendar in Settings to add tasks like this to your calendar with a reminder",
@@ -202,7 +203,8 @@ private fun CalendarToggle(linked: Boolean, checked: Boolean, onChange: (Boolean
         Column(Modifier.weight(1f)) {
             Text("Add to Google Calendar", style = MaterialTheme.typography.labelLarge)
             Text(
-                "An all-day event on the due date, with your reminder",
+                alarmMinute?.let { "An event at ${formatMinuteOfDay(it, DateFormat.is24HourFormat(context))} on the due date, with your reminder" }
+                    ?: "An all-day event on the due date, with your reminder",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

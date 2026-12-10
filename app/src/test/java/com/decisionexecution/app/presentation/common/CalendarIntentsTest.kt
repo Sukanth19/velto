@@ -31,4 +31,15 @@ class CalendarIntentsTest {
         intent.getLongExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, 0) shouldBe allDayStartMillis(monday)
         intent.getLongExtra(CalendarContract.EXTRA_EVENT_END_TIME, 0) shouldBe allDayEndMillis(monday)
     }
+
+    @Test
+    fun aTaskWithAnAlarmOpensAsATimedEvent() {
+        val monday = LocalDate.of(2026, 11, 16)
+        val zone = java.time.ZoneOffset.ofHours(1)
+        val intent = calendarInsertIntent(CalendarEvent("Study for test", null, monday, null, startMinute = 9 * 60), zone)
+
+        intent.getBooleanExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, true) shouldBe false
+        intent.getLongExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, 0) shouldBe monday.atTime(9, 0).toInstant(zone).toEpochMilli()
+        intent.getLongExtra(CalendarContract.EXTRA_EVENT_END_TIME, 0) shouldBe monday.atTime(9, 30).toInstant(zone).toEpochMilli()
+    }
 }

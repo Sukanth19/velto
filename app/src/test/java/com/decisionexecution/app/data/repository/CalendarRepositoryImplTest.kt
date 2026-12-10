@@ -110,6 +110,18 @@ class CalendarRepositoryImplTest {
     }
 
     @Test
+    fun anEventWithAStartTimeIsWrittenAsATimedEvent() = runBlocking<Unit> {
+        repository().saveEvent("t-1", 3, event.copy(startMinute = 18 * 60))
+
+        val row = provider.events.values.single()
+        val zone = java.time.ZoneId.systemDefault()
+        row[Events.ALL_DAY] shouldBe 0
+        row[Events.DTSTART] shouldBe monday.atTime(18, 0).atZone(zone).toInstant().toEpochMilli()
+        row[Events.DTEND] shouldBe monday.atTime(18, 30).atZone(zone).toInstant().toEpochMilli()
+        row[Events.EVENT_TIMEZONE] shouldBe zone.id
+    }
+
+    @Test
     fun savingAgainUpdatesTheSameEventAndReplacesTheReminder() = runBlocking<Unit> {
         val repo = repository()
         repo.saveEvent("t-1", 3, event)
