@@ -1,0 +1,7 @@
+velto 2.6:
+• Task alarms that ring like a clock until you mark the task done
+• Quick add: "call mom tomorrow 6pm #personal" fills in the details
+• Reminders when you arrive at a saved place, like home or the gym
+• App limits: 15-30s breathing, shorter repeat unlocks, a countdown over the app, weekend limits, quiet hours and a 7-day chart
+• Redesigned widgets with real previews
+• Livelier animations: ticking off tasks, cards opening, the plant, empty screens
