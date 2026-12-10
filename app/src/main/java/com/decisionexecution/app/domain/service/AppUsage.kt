@@ -84,6 +84,31 @@ fun foregroundMillis(events: List<AppEvent>, from: Long, now: Long): Map<String,
     return totals
 }
 
+/**
+ * Time each app spent in front on each of several days, oldest first: [dayStarts] are the
+ * midnights, and the last day runs up to [now]. One pass over the events, clipped day by day.
+ */
+fun dailyForegroundMillis(events: List<AppEvent>, dayStarts: List<Long>, now: Long): List<Map<String, Long>> =
+    dayStarts.mapIndexed { i, start ->
+        val end = dayStarts.getOrNull(i + 1) ?: now
+        foregroundMillis(events, start, minOf(end, now))
+    }
+
+/**
+ * This week against last, for the limited apps: total minutes over the last seven days and the
+ * seven before. [days] is fourteen days of per-app minutes, oldest first.
+ */
+data class WeekCompare(val thisWeekMinutes: Int, val lastWeekMinutes: Int) {
+    /** Minutes less than last week (negative for more); null with nothing from last week to compare */
+    val savedMinutes: Int? get() = if (lastWeekMinutes > 0) lastWeekMinutes - thisWeekMinutes else null
+}
+
+fun weekCompare(days: List<Map<String, Int>>, packages: Set<String>): WeekCompare {
+    fun total(range: List<Map<String, Int>>) = range.sumOf { day -> packages.sumOf { day[it] ?: 0 } }
+    val split = (days.size - 7).coerceAtLeast(0)
+    return WeekCompare(total(days.drop(split)), total(days.take(split).takeLast(7)))
+}
+
 /** Today's allowance for an app: its limit plus whatever unlocks have added */
 fun allowanceMillis(dailyLimitMinutes: Int, bonusMinutes: Int): Long =
     (dailyLimitMinutes + bonusMinutes).coerceAtLeast(0) * 60_000L

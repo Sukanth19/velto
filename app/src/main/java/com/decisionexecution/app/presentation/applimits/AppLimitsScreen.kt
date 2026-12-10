@@ -89,6 +89,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.decisionexecution.app.domain.model.AppLimit
 import com.decisionexecution.app.domain.model.AppLimitSettings
 import com.decisionexecution.app.domain.model.QuietHours
+import com.decisionexecution.app.domain.service.WeekCompare
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import java.time.format.TextStyle
+import java.util.Locale
 import com.decisionexecution.app.domain.service.formatMinuteOfDay
 import android.text.format.DateFormat
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -338,6 +349,13 @@ private fun TodayCard(state: AppLimitsUiState, onEnabledChanged: (Boolean) -> Un
                         Modifier.weight(1f)
                     )
                 }
+                state.week?.let { week ->
+                    Text(
+                        weekLine(week),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = content.copy(alpha = 0.85f)
+                    )
+                }
             }
         }
     }
@@ -496,6 +514,71 @@ private val UnlockChallenge.icon get() = when (this) {
     UnlockChallenge.BREATHE -> Icons.Rounded.Air
 }
 
+/** "5 h 20 min this week, 1 h 10 min less than last week" */
+internal fun weekLine(week: WeekCompare): String {
+    val total = "${formatUsage(week.thisWeekMinutes)} this week"
+    val saved = week.savedMinutes ?: return total
+    return when {
+        saved > 0 -> "$total, ${formatUsage(saved)} less than last week"
+        saved < 0 -> "$total, ${formatUsage(-saved)} more than last week"
+        else -> "$total, the same as last week"
+    }
+}
+
+/**
+ * The last seven days as bars, today last and filled in, with a tick for each day's limit and
+ * days over it in the error colour. Bars grow in when the dialog opens.
+ */
+@Composable
+internal fun UsageBars(history: List<DayUsage>, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val grow = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { grow.animateTo(1f, tween(700, easing = FastOutSlowInEasing)) }
+    val top = (history.maxOfOrNull { maxOf(it.minutes, it.limitMinutes) } ?: 1).coerceAtLeast(1) * 1.1f
+    val description = history.joinToString { "${it.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())} ${formatUsage(it.minutes)}" }
+    Column(modifier.semantics(mergeDescendants = true) { contentDescription = "Last 7 days: $description" }) {
+        Canvas(Modifier.fillMaxWidth().height(96.dp)) {
+            val slot = size.width / history.size
+            val barWidth = slot * 0.56f
+            history.forEachIndexed { i, day ->
+                val left = i * slot + (slot - barWidth) / 2
+                val height = size.height * (day.minutes / top) * grow.value
+                val today = i == history.lastIndex
+                val color = when {
+                    day.over -> scheme.error
+                    today -> scheme.primary
+                    else -> scheme.primary.copy(alpha = 0.45f)
+                }
+                drawRoundRect(
+                    color,
+                    topLeft = Offset(left, size.height - height),
+                    size = Size(barWidth, height.coerceAtLeast(2.dp.toPx())),
+                    cornerRadius = CornerRadius(6.dp.toPx())
+                )
+                val limitY = size.height - size.height * (day.limitMinutes / top)
+                drawLine(
+                    scheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    Offset(left - 3.dp.toPx(), limitY),
+                    Offset(left + barWidth + 3.dp.toPx(), limitY),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            history.forEachIndexed { i, day ->
+                Text(
+                    day.date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (i == history.lastIndex) scheme.primary else scheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
 /** A limit in minutes, snapping to [step], with the value shown beside its name */
 @Composable
 private fun LimitSlider(title: String, minutes: Float, range: IntRange, step: Int, onChange: (Float) -> Unit) {
@@ -605,7 +688,7 @@ private fun MinuteChoices(title: String, choices: List<Int>, selected: Int, onSe
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EditLimitDialog(row: LimitRow, showUsage: Boolean, onSave: (AppLimit) -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
+internal fun EditLimitDialog(row: LimitRow, showUsage: Boolean, onSave: (AppLimit) -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
     val limit = row.limit
     val range = AppLimitSettings.LIMIT_RANGE
     val step = AppLimitSettings.LIMIT_STEP
@@ -619,6 +702,17 @@ private fun EditLimitDialog(row: LimitRow, showUsage: Boolean, onSave: (AppLimit
         title = { Text(limit.label) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                if (showUsage && row.history.any { it.minutes > 0 }) {
+                    val over = row.history.count { it.over }
+                    Text(
+                        "Last 7 days · ${formatUsage(row.history.sumOf { it.minutes } / row.history.size)} a day on average" +
+                            if (over > 0) ", over the limit on $over" else "",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    UsageBars(row.history)
+                    Spacer(Modifier.height(Spacing.xs))
+                }
                 if (showUsage) {
                     Text(
                         "Used ${formatUsage(row.usedMinutes)} today",

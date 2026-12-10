@@ -113,4 +113,27 @@ class AppUsageTest : StringSpec({
         formatCountdown(0) shouldBe "0:00"
         formatCountdown(-500) shouldBe "0:00"
     }
+
+    "usage is split by day, with a stretch over midnight counted on both sides" {
+        val events = listOf(opened("insta", 50), closed("insta", 70), opened("yt", 130), closed("yt", 140))
+        val days = dailyForegroundMillis(events, listOf(0L, 60 * MIN, 120 * MIN), now = 150 * MIN)
+        days shouldBe listOf(
+            mapOf("insta" to 10 * MIN),
+            mapOf("insta" to 10 * MIN),
+            mapOf("yt" to 10 * MIN)
+        )
+    }
+
+    "this week is compared with last, counting only limited apps" {
+        val lastWeek = List(7) { mapOf("insta" to 60, "maps" to 30) }
+        val thisWeek = List(7) { mapOf("insta" to 40) }
+        val compare = weekCompare(lastWeek + thisWeek, setOf("insta"))
+        compare.thisWeekMinutes shouldBe 280
+        compare.lastWeekMinutes shouldBe 420
+        compare.savedMinutes shouldBe 140
+    }
+
+    "with no history from last week there's nothing to compare" {
+        weekCompare(List(7) { mapOf("insta" to 10) }, setOf("insta")).savedMinutes.shouldBeNull()
+    }
 })

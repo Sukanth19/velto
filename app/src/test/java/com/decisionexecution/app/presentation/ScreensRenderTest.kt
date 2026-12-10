@@ -45,6 +45,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -683,6 +686,33 @@ class ScreensRenderTest {
         composeRule.onNodeWithText("Time's up on Feed").assertIsDisplayed()
         composeRule.onNodeWithText("Focus 5 min").assertIsDisplayed()
         composeRule.onNodeWithText("Close Feed").assertIsDisplayed()
+    }
+
+    @Test
+    fun editingALimitShowsTheLastWeek() {
+        val limit = AppLimit("com.example.feed", "Feed", 30, UnlockChallenge.FOCUS, weekendLimitMinutes = 60)
+        val today = LocalDate.of(2026, 12, 11)
+        val minutes = listOf(25, 40, 18, 30, 52, 35, 22)
+        val history = minutes.mapIndexed { i, m -> val d = today.minusDays(6L - i); com.decisionexecution.app.presentation.applimits.DayUsage(d, m, limit.limitOn(d)) }
+        render("edit_limit_history") {
+            com.decisionexecution.app.presentation.applimits.EditLimitDialog(LimitRow(limit, 22, 30, history), showUsage = true, onSave = {}, onRemove = {}, onDismiss = {})
+        }
+        composeRule.onNodeWithText("Last 7 days · 31 min a day on average, over the limit on 2").assertIsDisplayed()
+        composeRule.onNodeWithText("Saturday and Sunday").assertIsDisplayed()
+    }
+
+    @Test
+    fun usageBarsMarkDaysOverTheLimit() {
+        val today = LocalDate.of(2026, 12, 11)
+        val history = listOf(25, 40, 18, 30, 52, 35, 22).mapIndexed { i, m ->
+            val d = today.minusDays(6L - i)
+            com.decisionexecution.app.presentation.applimits.DayUsage(d, m, if (d.dayOfWeek.value >= 6) 60 else 30)
+        }
+        render("usage_bars") {
+            androidx.compose.material3.Surface {
+                com.decisionexecution.app.presentation.applimits.UsageBars(history, Modifier.padding(24.dp))
+            }
+        }
     }
 
     @Test

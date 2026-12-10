@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Process
 import android.provider.Settings
 import com.decisionexecution.app.domain.service.AppEvent
+import com.decisionexecution.app.domain.service.dailyForegroundMillis
 import com.decisionexecution.app.domain.service.foregroundMillis
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Instant
@@ -60,6 +61,16 @@ class UsageReader @Inject constructor(@ApplicationContext private val context: C
         val midnight = startOfDay(now)
         // Look back a little so an app opened just before midnight still counts from midnight on
         return foregroundMillis(events(midnight - LOOK_BEFORE_MIDNIGHT, now), midnight, now)
+    }
+
+    /**
+     * Time in front per day for the last [days] days including today, oldest first, in
+     * milliseconds. Android only keeps the log for a week or two, so older days may come back empty.
+     */
+    fun usageByDay(days: Int, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): List<Map<String, Long>> {
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val starts = (days - 1 downTo 0).map { today.minusDays(it.toLong()).atStartOfDay(zone).toInstant().toEpochMilli() }
+        return dailyForegroundMillis(events(starts.first() - LOOK_BEFORE_MIDNIGHT, now), starts, now)
     }
 
     companion object {

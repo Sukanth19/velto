@@ -7,6 +7,8 @@ import com.decisionexecution.app.domain.model.AppLimit
 import com.decisionexecution.app.domain.model.AppLimitSettings
 import com.decisionexecution.app.domain.repository.AppLimitRepository
 import com.decisionexecution.app.domain.service.allowanceMillis
+import com.decisionexecution.app.domain.service.WeekCompare
+import com.decisionexecution.app.domain.service.weekCompare
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -19,8 +21,18 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import javax.inject.Inject
 
-/** One limited app as the list shows it */
-data class LimitRow(val limit: AppLimit, val usedMinutes: Int, val allowanceMinutes: Int) {
+/** One day of an app's use against what its limit was that day */
+data class DayUsage(val date: LocalDate, val minutes: Int, val limitMinutes: Int) {
+    val over: Boolean get() = minutes > limitMinutes
+}
+
+/** One limited app as the list shows it, with its last seven days, oldest first */
+data class LimitRow(
+    val limit: AppLimit,
+    val usedMinutes: Int,
+    val allowanceMinutes: Int,
+    val history: List<DayUsage> = emptyList()
+) {
     val overLimit: Boolean get() = usedMinutes >= allowanceMinutes
     val minutesLeft: Int get() = (allowanceMinutes - usedMinutes).coerceAtLeast(0)
 }
@@ -35,7 +47,9 @@ data class AppLimitsUiState(
     /** The installed apps are being read for the picker */
     val loadingApps: Boolean = false,
     /** A limit just removed, kept so it can be put back; null once that's no longer offered */
-    val removed: AppLimit? = null
+    val removed: AppLimit? = null,
+    /** The limited apps' total this week against last; null until read or without usage access */
+    val week: WeekCompare? = null
 ) {
     val needsSetup: Boolean get() = !hasUsageAccess || !canDrawOverlays
     val usedMinutes: Int get() = rows.sumOf { it.usedMinutes }
@@ -54,6 +68,8 @@ class AppLimitsViewModel @Inject constructor(
     val uiState: StateFlow<AppLimitsUiState> = _uiState.asStateFlow()
 
     private var usage: Map<String, Long> = emptyMap()
+    /** Minutes per app for each of the last fourteen days, oldest first, ending today */
+    private var days: List<Map<String, Int>> = emptyList()
 
     init {
         viewModelScope.launch {
@@ -70,6 +86,16 @@ class AppLimitsViewModel @Inject constructor(
         viewModelScope.launch {
             usage = withContext(Dispatchers.IO) { reader.usageToday() }
             _uiState.update { it.copy(rows = rows(it.settings)) }
+            days = withContext(Dispatchers.IO) {
+                reader.usageByDay(HISTORY_DAYS).map { day -> day.mapValues { (it.value / 60_000L).toInt() } }
+            }
+            _uiState.update { state ->
+                val limited = state.settings.limits.map { it.packageName }.toSet()
+                state.copy(
+                    rows = rows(state.settings),
+                    week = if (state.hasUsageAccess && limited.isNotEmpty()) weekCompare(days, limited) else null
+                )
+            }
         }
     }
 
@@ -143,11 +169,24 @@ class AppLimitsViewModel @Inject constructor(
         LimitRow(
             limit = limit,
             usedMinutes = ((usage[limit.packageName] ?: 0L) / 60_000L).toInt(),
-            allowanceMinutes = (allowanceMillis(limit.limitOn(LocalDate.now()), repository.bonusMinutes(limit.packageName)) / 60_000L).toInt()
+            allowanceMinutes = (allowanceMillis(limit.limitOn(LocalDate.now()), repository.bonusMinutes(limit.packageName)) / 60_000L).toInt(),
+            history = history(limit)
         )
+    }
+
+    private fun history(limit: AppLimit): List<DayUsage> {
+        if (days.isEmpty()) return emptyList()
+        val today = LocalDate.now()
+        return days.takeLast(7).let { week ->
+            week.mapIndexed { i, day ->
+                val date = today.minusDays((week.size - 1 - i).toLong())
+                DayUsage(date, day[limit.packageName] ?: 0, limit.limitOn(date))
+            }
+        }
     }
 
     companion object {
         const val DEFAULT_LIMIT_MINUTES = 30
+        private const val HISTORY_DAYS = 14
     }
 }
