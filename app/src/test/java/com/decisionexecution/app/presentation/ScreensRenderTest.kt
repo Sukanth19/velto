@@ -312,6 +312,25 @@ class ScreensRenderTest {
     }
 
     @Test
+    fun plantGrowsToItsNextStageWithSparkles() {
+        val stage = androidx.compose.runtime.mutableStateOf(com.decisionexecution.app.domain.service.PlantStage.SAPLING)
+        render("plant_before") {
+            com.decisionexecution.app.presentation.components.PlantCompanion(
+                com.decisionexecution.app.domain.service.PlantState(stage.value, com.decisionexecution.app.domain.service.PlantHealth.THRIVING, 0),
+                plantSize = 240.dp,
+                talkative = false
+            )
+        }
+        composeRule.mainClock.autoAdvance = false
+        composeRule.runOnUiThread { stage.value = com.decisionexecution.app.domain.service.PlantStage.BLOOM }
+        composeRule.mainClock.advanceTimeUntil(2_000) {
+            composeRule.onAllNodesWithContentDescription("Your plant: In bloom", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.mainClock.advanceTimeBy(300)
+        save("plant_growing")
+    }
+
+    @Test
     fun alarmScreenRings() {
         render("alarm") {
             com.decisionexecution.app.presentation.alarm.AlarmScreen("Submit the history essay", "6:30 PM", {}, {}, {})

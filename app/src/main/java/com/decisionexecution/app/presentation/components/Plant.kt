@@ -16,6 +16,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -56,7 +63,6 @@ import androidx.compose.ui.graphics.Shape
 import com.decisionexecution.app.presentation.theme.Spacing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.sin
 
 private val LeafGreen = Color(0xFF4FA866)
 private val DryBrown = Color(0xFFB0905E)
@@ -64,8 +70,9 @@ private val Sunshine = Color(0xFFFFD54F)
 private val Seeds = Color(0xFF6D4C2F)
 
 /**
- * The companion plant. It sways gently while healthy, droops and browns when neglected, and
- * bounces and says something when tapped.
+ * The companion plant. It sways and breathes gently while healthy, with pollen drifting up when
+ * it's thriving, droops and browns when neglected, and bounces and says something when tapped.
+ * Reaching a new stage grows it in smoothly with a pop and a ring of sparkles.
  */
 @Composable
 fun PlantCompanion(plant: PlantState, modifier: Modifier = Modifier, plantSize: Dp = 120.dp, talkative: Boolean = true) {
@@ -84,12 +91,43 @@ fun PlantCompanion(plant: PlantState, modifier: Modifier = Modifier, plantSize: 
         tween(900),
         label = "droop"
     )
-    val sway by rememberInfiniteTransition(label = "sway").animateFloat(
+    val idle = rememberInfiniteTransition(label = "sway")
+    val sway by idle.animateFloat(
         initialValue = -1f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "sway"
     )
+    // A slow breath, out of step with the sway so it never looks mechanical
+    val breath by idle.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(3700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "breath"
+    )
+    val drift by idle.animateFloat(0f, 1f, infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "pollen")
+    // The stem grows to each new stage rather than jumping
+    val stemTarget = when (plant.stage) {
+        PlantStage.SEED -> 0f
+        PlantStage.SPROUT -> 0.22f
+        PlantStage.SAPLING -> 0.36f
+        PlantStage.BLOOM -> 0.44f
+        PlantStage.TREE -> 0.40f
+    }
+    val stemFraction by animateFloatAsState(stemTarget, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessVeryLow), label = "grow")
+    // A new stage, after the first showing, pops and throws sparkles
+    val sparkle = remember { Animatable(1f) }
+    var shownStage by remember { mutableStateOf(plant.stage) }
+    LaunchedEffect(plant.stage) {
+        if (plant.stage.ordinal > shownStage.ordinal) {
+            launch { sparkle.snapTo(0f); sparkle.animateTo(1f, tween(1_100, easing = FastOutSlowInEasing)) }
+            launch {
+                bounce.snapTo(0.86f)
+                bounce.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow))
+            }
+        }
+        shownStage = plant.stage
+    }
     val scheme = MaterialTheme.colorScheme
     val leaf = lerp(lerp(LeafGreen, scheme.tertiary, 0.25f), DryBrown, droop * 0.8f)
     val flower = scheme.primary
@@ -117,6 +155,13 @@ fun PlantCompanion(plant: PlantState, modifier: Modifier = Modifier, plantSize: 
             Modifier
                 .size(plantSize)
                 .scale(bounce.value)
+                .graphicsLayer {
+                    // Breathing only while it's well; a wilting plant stays still
+                    val b = 1f + 0.018f * breath * (1f - droop)
+                    scaleX = b
+                    scaleY = 1f + 0.03f * breath * (1f - droop)
+                    transformOrigin = TransformOrigin(0.5f, 0.7f)
+                }
                 .semantics { contentDescription = "Your plant: ${plant.stage.label}. ${plant.message}" }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -143,14 +188,30 @@ fun PlantCompanion(plant: PlantState, modifier: Modifier = Modifier, plantSize: 
 
             // Neglect bends the whole plant over; health keeps it swaying upright
             val lean = sway * (4f - 2.5f * droop) + 38f * droop
-            val stemHeight = h * when (plant.stage) {
-                PlantStage.SEED -> 0f
-                PlantStage.SPROUT -> 0.22f
-                PlantStage.SAPLING -> 0.36f
-                PlantStage.BLOOM -> 0.44f
-                PlantStage.TREE -> 0.40f
-            }
+            val stemHeight = h * stemFraction
             val base = Offset(w / 2, soilY)
+            val sp = sparkle.value
+            if (sp < 1f) {
+                // Sparkles thrown out from the middle of the plant, fading as they go
+                val center = Offset(base.x, soilY - stemHeight * 0.8f)
+                repeat(SPARKLES) { i ->
+                    val angle = (i / SPARKLES.toFloat()) * 2f * PI.toFloat() + 0.3f
+                    val d = w * (0.12f + 0.34f * sp)
+                    val at = Offset(center.x + cos(angle) * d, center.y + sin(angle) * d)
+                    val r = w * 0.022f * (1f - sp * 0.6f)
+                    val color = if (i % 2 == 0) flower else leaf
+                    drawCircle(color.copy(alpha = 1f - sp), r, at)
+                }
+            }
+            if (droop < 0.2f && plant.stage != PlantStage.SEED) {
+                // Pollen drifting up and away, a few at a time
+                repeat(POLLEN) { i ->
+                    val t = (drift + i / POLLEN.toFloat()) % 1f
+                    val x = base.x + w * (0.28f * sin((t * 2f + i) * PI.toFloat()) + (i - 1) * 0.12f)
+                    val y = soilY - stemHeight * 0.4f - h * 0.55f * t
+                    drawCircle(flower.copy(alpha = (1f - t) * 0.45f * sin(t * PI.toFloat())), w * 0.012f, Offset(x, y))
+                }
+            }
             if (plant.stage == PlantStage.SEED) {
                 // Just a seed peeking out, with a tiny shoot when it's happy
                 drawOval(leaf, Offset(base.x - w * 0.07f, soilY - h * 0.05f), Size(w * 0.14f, h * 0.08f))
@@ -174,6 +235,9 @@ fun PlantCompanion(plant: PlantState, modifier: Modifier = Modifier, plantSize: 
         }
     }
 }
+
+private const val SPARKLES = 10
+private const val POLLEN = 3
 
 /** Colours for one frame: [droop] fades flowers towards dry brown */
 private class PlantColors(val leaf: Color, val flower: Color, val droop: Float) {
