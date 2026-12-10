@@ -27,6 +27,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.LocalTime
 import javax.inject.Inject
 
 /**
@@ -104,9 +106,13 @@ class AppLimitService : Service() {
             lastQuery = now
             val app = tracker.current
             val limit = app?.takeIf { it != packageName }?.let(settings::limitFor)
-            if (limit != null) {
+            if (limit != null && settings.quietHours.isQuiet(LocalTime.now())) {
+                // Quiet hours: locked whatever's left, and no countdown to watch
+                pill.hide()
+                lock(limit.packageName, limit.label, now)
+            } else if (limit != null) {
                 val used = usedToday(limit.packageName, now)
-                val allowance = allowanceMillis(limit.dailyLimitMinutes, repository.bonusMinutes(limit.packageName))
+                val allowance = allowanceMillis(limit.limitOn(LocalDate.now()), repository.bonusMinutes(limit.packageName))
                 val left = usageMinutesLeft(used, allowance)
                 val counting = settings.showCountdown && used < allowance && left < WARN_MINUTES &&
                     UsageReader.canDrawOverlays(this)

@@ -686,6 +686,17 @@ class ScreensRenderTest {
     }
 
     @Test
+    fun lockScreenDuringQuietHoursOffersNoUnlock() {
+        val state = LockUiState(packageName = "com.example.feed", label = "Feed", quiet = true, quietEndMinute = 7 * 60, bestTask = tasks[0])
+        render("lock_quiet", ThemeMode.DARK) { LockScreen(state, {}, {}, {}, {}) }
+
+        composeRule.onNodeWithText("Feed is resting").assertIsDisplayed()
+        composeRule.onNodeWithText("It opens again at 7:00 AM. Time to wind down.").assertIsDisplayed()
+        composeRule.onNodeWithText("Close Feed").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Focus 5 min").assertCountEquals(0)
+    }
+
+    @Test
     fun lockScreenSaysASecondUnlockIsShorter() {
         val state = LockUiState(
             packageName = "com.example.feed", label = "Feed", usedMinutes = 40, allowanceMinutes = 40,
@@ -735,7 +746,7 @@ class ScreensRenderTest {
             canDrawOverlays = false
         )
         render("app_limits") {
-            AppLimitsContent(state, remember { SnackbarHostState() }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+            AppLimitsContent(state, remember { SnackbarHostState() }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
         }
 
         composeRule.onNodeWithText("1 h 43 min").assertIsDisplayed()
@@ -743,6 +754,7 @@ class ScreensRenderTest {
         composeRule.onNodeWithText("3 min left").assertIsDisplayed()
         composeRule.onNodeWithText("1 of 2").assertIsDisplayed()
         composeRule.onNodeWithText("Countdown over the app").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Quiet hours").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("10, then 5, then 2 min on the same app").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("20 sec").performScrollTo().assertIsDisplayed()
         save("app_limits_settings")

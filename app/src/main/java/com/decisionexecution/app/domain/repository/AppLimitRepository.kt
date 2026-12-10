@@ -3,6 +3,7 @@ package com.decisionexecution.app.domain.repository
 import com.decisionexecution.app.domain.model.AppLimit
 import com.decisionexecution.app.domain.model.AppLimitSettings
 import com.decisionexecution.app.domain.model.PendingFocusUnlock
+import com.decisionexecution.app.domain.model.QuietHours
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
@@ -22,6 +23,7 @@ interface AppLimitRepository {
     suspend fun setBreatheSeconds(seconds: Int)
     suspend fun setShrinkUnlocks(shrink: Boolean)
     suspend fun setShowCountdown(show: Boolean)
+    suspend fun setQuietHours(quietHours: QuietHours)
 
     /** Extra minutes unlocks have added to [packageName] on [day] */
     fun bonusMinutes(packageName: String, day: LocalDate = LocalDate.now()): Int

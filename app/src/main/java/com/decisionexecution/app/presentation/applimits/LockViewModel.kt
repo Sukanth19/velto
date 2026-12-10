@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.LocalTime
 import javax.inject.Inject
 
 data class LockUiState(
@@ -45,7 +47,11 @@ data class LockUiState(
     /** This app's focus challenge has been taken and is waiting on the focus time */
     val focusPending: Boolean = false,
     /** Time was granted and the app can be opened */
-    val unlocked: Boolean = false
+    val unlocked: Boolean = false,
+    /** Locked for quiet hours rather than for time used; nothing unlocks it until they end */
+    val quiet: Boolean = false,
+    /** When quiet hours end, as a minute of the day */
+    val quietEndMinute: Int = 0
 ) {
     /** The challenge actually offered: focusing needs a task, so with none it's a breather */
     val effectiveChallenge: UnlockChallenge
@@ -83,9 +89,12 @@ class LockViewModel @Inject constructor(
                 // Re-read on every change: a focus unlock paid out clears the pending challenge, which lands here
                 val bonus = repository.bonusMinutes(packageName)
                 val taken = repository.unlockCount(packageName)
-                val allowance = (allowanceMillis(limit?.dailyLimitMinutes ?: 0, bonus) / 60_000L).toInt()
+                val allowance = (allowanceMillis(limit?.limitOn(LocalDate.now()) ?: 0, bonus) / 60_000L).toInt()
                 val current = _uiState.value
+                val quiet = limit != null && settings.enabled && settings.quietHours.isQuiet(LocalTime.now())
                 current.copy(
+                    quiet = quiet,
+                    quietEndMinute = settings.quietHours.endMinute,
                     label = limit?.label ?: packageName,
                     allowanceMinutes = allowance,
                     challenge = limit?.challenge ?: UnlockChallenge.BREATHE,
@@ -100,8 +109,10 @@ class LockViewModel @Inject constructor(
                     focusing = session is FocusSessionState.Focusing || session is FocusSessionState.Paused,
                     focusPending = pending?.packageName == packageName,
                     // No limit any more (removed, or limits turned off), or time to spare, means nothing to hold back
-                    unlocked = current.unlocked || limit == null || !settings.enabled ||
-                        (current.focusPending && pending == null && bonus > 0)
+                    unlocked = !quiet && (current.unlocked || limit == null || !settings.enabled ||
+                        (current.focusPending && pending == null && bonus > 0) ||
+                        // Locked only for quiet hours, which have just been turned off, with time to spare
+                        (current.quiet && usedMinutesNow() < allowance))
                 )
             }.collect { state -> _uiState.value = state }
         }
@@ -125,6 +136,8 @@ class LockViewModel @Inject constructor(
         }
         return true
     }
+
+    private fun usedMinutesNow(): Int = _uiState.value.usedMinutes
 
     /** The breather ran to the end */
     fun onBreathingDone() {

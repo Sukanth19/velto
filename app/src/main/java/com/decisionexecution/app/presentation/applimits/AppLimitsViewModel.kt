@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import javax.inject.Inject
 
 /** One limited app as the list shows it */
@@ -134,11 +135,15 @@ class AppLimitsViewModel @Inject constructor(
         viewModelScope.launch { repository.setShowCountdown(show) }
     }
 
+    fun onQuietHoursChanged(quietHours: com.decisionexecution.app.domain.model.QuietHours) {
+        viewModelScope.launch { repository.setQuietHours(quietHours) }
+    }
+
     private fun rows(settings: AppLimitSettings): List<LimitRow> = settings.limits.map { limit ->
         LimitRow(
             limit = limit,
             usedMinutes = ((usage[limit.packageName] ?: 0L) / 60_000L).toInt(),
-            allowanceMinutes = (allowanceMillis(limit.dailyLimitMinutes, repository.bonusMinutes(limit.packageName)) / 60_000L).toInt()
+            allowanceMinutes = (allowanceMillis(limit.limitOn(LocalDate.now()), repository.bonusMinutes(limit.packageName)) / 60_000L).toInt()
         )
     }
 

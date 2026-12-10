@@ -89,6 +89,24 @@ class AppLimitRepositoryImplTest {
     }
 
     @Test
+    fun `weekend limits and quiet hours survive a restart`() = runTest {
+        val repo = AppLimitRepositoryImpl(prefs)
+        repo.saveLimit(AppLimit("com.yt", "YouTube", 30, weekendLimitMinutes = 90))
+        repo.saveLimit(AppLimit("com.insta", "Instagram", 20))
+        repo.setQuietHours(com.decisionexecution.app.domain.model.QuietHours(enabled = true, startMinute = 22 * 60, endMinute = 6 * 60))
+
+        val reloaded = AppLimitRepositoryImpl(prefs).currentSettings()
+        assertEquals(90, reloaded.limitFor("com.yt")?.weekendLimitMinutes)
+        assertNull(reloaded.limitFor("com.insta")?.weekendLimitMinutes)
+        assertEquals(com.decisionexecution.app.domain.model.QuietHours(true, 22 * 60, 6 * 60), reloaded.quietHours)
+    }
+
+    @Test
+    fun `quiet hours are off by default`() = runTest {
+        assertFalse(AppLimitRepositoryImpl(prefs).currentSettings().quietHours.enabled)
+    }
+
+    @Test
     fun `the countdown is on by default and can be turned off`() = runTest {
         val repo = AppLimitRepositoryImpl(prefs)
         assertTrue(repo.currentSettings().showCountdown)

@@ -1,5 +1,9 @@
 package com.decisionexecution.app.domain.model
 
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalTime
+
 /** What it takes to win back some time on an app that's hit its limit */
 enum class UnlockChallenge(val label: String) {
     /** Finish a short focus session in Velto; any focus time put in counts */
@@ -14,13 +18,42 @@ enum class UnlockChallenge(val label: String) {
  *
  * @property packageName The app's package, which is how usage stats name it
  * @property label What the user calls it, kept so the list reads well even if the app is gone
+ * @property dailyLimitMinutes The limit Monday to Friday, and every day unless [weekendLimitMinutes] is set
+ * @property weekendLimitMinutes A different limit for Saturday and Sunday; null for the same every day
  */
 data class AppLimit(
     val packageName: String,
     val label: String,
     val dailyLimitMinutes: Int,
-    val challenge: UnlockChallenge = UnlockChallenge.FOCUS
-)
+    val challenge: UnlockChallenge = UnlockChallenge.FOCUS,
+    val weekendLimitMinutes: Int? = null
+) {
+    /** The limit that applies on [day] */
+    fun limitOn(day: LocalDate): Int =
+        if (weekendLimitMinutes != null && day.dayOfWeek in WEEKEND) weekendLimitMinutes else dailyLimitMinutes
+
+    private companion object {
+        val WEEKEND = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
+    }
+}
+
+/**
+ * A stretch of every day, overnight usually, when limited apps stay locked whatever time is left
+ * and can't be unlocked.
+ */
+data class QuietHours(
+    val enabled: Boolean = false,
+    val startMinute: Int = 23 * 60,
+    val endMinute: Int = 7 * 60
+) {
+    /** Whether [time] falls inside, for a stretch within one day or one running past midnight */
+    fun isQuiet(time: LocalTime): Boolean {
+        if (!enabled || startMinute == endMinute) return false
+        val minute = time.hour * 60 + time.minute
+        return if (startMinute < endMinute) minute in startMinute until endMinute
+        else minute >= startMinute || minute < endMinute
+    }
+}
 
 /**
  * @property enabled Master switch; the limits are kept while it's off
@@ -29,6 +62,7 @@ data class AppLimit(
  * @property breatheSeconds How long the breathing challenge is
  * @property shrinkUnlocks Each unlock of the same app on the same day is worth half the one before
  * @property showCountdown A timer floats over an app for its last few minutes
+ * @property quietHours When limited apps are locked outright
  */
 data class AppLimitSettings(
     val enabled: Boolean = false,
@@ -37,7 +71,8 @@ data class AppLimitSettings(
     val focusMinutes: Int = 5,
     val breatheSeconds: Int = 20,
     val shrinkUnlocks: Boolean = true,
-    val showCountdown: Boolean = true
+    val showCountdown: Boolean = true,
+    val quietHours: QuietHours = QuietHours()
 ) {
     fun limitFor(packageName: String): AppLimit? = limits.find { it.packageName == packageName }
 

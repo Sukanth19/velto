@@ -5,6 +5,7 @@ import androidx.core.content.edit
 import com.decisionexecution.app.domain.model.AppLimit
 import com.decisionexecution.app.domain.model.AppLimitSettings
 import com.decisionexecution.app.domain.model.PendingFocusUnlock
+import com.decisionexecution.app.domain.model.QuietHours
 import com.decisionexecution.app.domain.model.UnlockChallenge
 import com.decisionexecution.app.domain.repository.AppLimitRepository
 import kotlinx.coroutines.flow.Flow
@@ -30,7 +31,10 @@ class AppLimitRepositoryImpl(private val prefs: SharedPreferences) : AppLimitRep
     override suspend fun setEnabled(enabled: Boolean) = update { it.copy(enabled = enabled) }
 
     override suspend fun saveLimit(limit: AppLimit) = update { current ->
-        val clamped = limit.copy(dailyLimitMinutes = limit.dailyLimitMinutes.coerceIn(AppLimitSettings.LIMIT_RANGE))
+        val clamped = limit.copy(
+            dailyLimitMinutes = limit.dailyLimitMinutes.coerceIn(AppLimitSettings.LIMIT_RANGE),
+            weekendLimitMinutes = limit.weekendLimitMinutes?.coerceIn(AppLimitSettings.LIMIT_RANGE)
+        )
         val others = current.limits.filterNot { it.packageName == limit.packageName }
         current.copy(limits = (others + clamped).sortedBy { it.label.lowercase() })
     }
@@ -49,6 +53,11 @@ class AppLimitRepositoryImpl(private val prefs: SharedPreferences) : AppLimitRep
     override suspend fun setShrinkUnlocks(shrink: Boolean) = update { it.copy(shrinkUnlocks = shrink) }
 
     override suspend fun setShowCountdown(show: Boolean) = update { it.copy(showCountdown = show) }
+
+    override suspend fun setQuietHours(quietHours: QuietHours) = update {
+        val day = 0 until 24 * 60
+        it.copy(quietHours = quietHours.copy(startMinute = quietHours.startMinute.coerceIn(day), endMinute = quietHours.endMinute.coerceIn(day)))
+    }
 
     override fun bonusMinutes(packageName: String, day: LocalDate): Int =
         dayRecord(KEY_BONUSES, day).optInt(packageName, 0)
@@ -103,6 +112,9 @@ class AppLimitRepositoryImpl(private val prefs: SharedPreferences) : AppLimitRep
             putInt(KEY_BREATHE_SECONDS, next.breatheSeconds)
             putBoolean(KEY_SHRINK_UNLOCKS, next.shrinkUnlocks)
             putBoolean(KEY_SHOW_COUNTDOWN, next.showCountdown)
+            putBoolean(KEY_QUIET_ENABLED, next.quietHours.enabled)
+            putInt(KEY_QUIET_START, next.quietHours.startMinute)
+            putInt(KEY_QUIET_END, next.quietHours.endMinute)
             putString(KEY_LIMITS, encode(next.limits))
         }
         settings.value = next
@@ -119,7 +131,12 @@ class AppLimitRepositoryImpl(private val prefs: SharedPreferences) : AppLimitRep
             breatheSeconds = prefs.getInt(KEY_BREATHE_SECONDS, defaults.breatheSeconds)
                 .coerceIn(AppLimitSettings.BREATHE_RANGE),
             shrinkUnlocks = prefs.getBoolean(KEY_SHRINK_UNLOCKS, defaults.shrinkUnlocks),
-            showCountdown = prefs.getBoolean(KEY_SHOW_COUNTDOWN, defaults.showCountdown)
+            showCountdown = prefs.getBoolean(KEY_SHOW_COUNTDOWN, defaults.showCountdown),
+            quietHours = QuietHours(
+                enabled = prefs.getBoolean(KEY_QUIET_ENABLED, defaults.quietHours.enabled),
+                startMinute = prefs.getInt(KEY_QUIET_START, defaults.quietHours.startMinute),
+                endMinute = prefs.getInt(KEY_QUIET_END, defaults.quietHours.endMinute)
+            )
         )
     }
 
@@ -136,6 +153,7 @@ class AppLimitRepositoryImpl(private val prefs: SharedPreferences) : AppLimitRep
                     .put("label", limit.label)
                     .put("minutes", limit.dailyLimitMinutes)
                     .put("challenge", limit.challenge.name)
+                    .put("weekendMinutes", limit.weekendLimitMinutes ?: JSONObject.NULL)
             )
         }
     }.toString()
@@ -151,7 +169,8 @@ class AppLimitRepositoryImpl(private val prefs: SharedPreferences) : AppLimitRep
                     packageName = item.getString("package"),
                     label = item.optString("label", item.getString("package")),
                     dailyLimitMinutes = item.getInt("minutes"),
-                    challenge = UnlockChallenge.entries.find { it.name == item.optString("challenge") } ?: UnlockChallenge.FOCUS
+                    challenge = UnlockChallenge.entries.find { it.name == item.optString("challenge") } ?: UnlockChallenge.FOCUS,
+                    weekendLimitMinutes = if (item.isNull("weekendMinutes")) null else item.getInt("weekendMinutes")
                 )
             }.getOrNull()
         }
@@ -169,6 +188,9 @@ class AppLimitRepositoryImpl(private val prefs: SharedPreferences) : AppLimitRep
         private const val KEY_UNLOCK_COUNTS = "unlock_counts"
         private const val KEY_SHRINK_UNLOCKS = "shrink_unlocks"
         private const val KEY_SHOW_COUNTDOWN = "show_countdown"
+        private const val KEY_QUIET_ENABLED = "quiet_enabled"
+        private const val KEY_QUIET_START = "quiet_start"
+        private const val KEY_QUIET_END = "quiet_end"
         private const val KEY_PENDING_PACKAGE = "pending_package"
         private const val KEY_PENDING_SINCE = "pending_since"
         private const val KEY_PENDING_MINUTES = "pending_minutes"

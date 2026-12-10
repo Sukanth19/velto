@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Air
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.HourglassBottom
@@ -76,6 +77,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
+import android.text.format.DateFormat
+import com.decisionexecution.app.domain.service.formatMinuteOfDay
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -89,7 +93,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-private enum class Stage { LOCKED, BREATHING, UNLOCKED }
+private enum class Stage { QUIET, LOCKED, BREATHING, UNLOCKED }
 
 /**
  * The app, how much of today went to it against its limit, and one clear way to earn more: a short
@@ -124,6 +128,7 @@ fun LockScreen(
         onBreathingDone()
     }
     val stage = when {
+        state.quiet -> Stage.QUIET
         state.unlocked -> Stage.UNLOCKED
         breathing -> Stage.BREATHING
         else -> Stage.LOCKED
@@ -151,6 +156,7 @@ fun LockScreen(
                         label = "lock stage"
                     ) { shown ->
                         when (shown) {
+                            Stage.QUIET -> QuietHeader(state)
                             Stage.LOCKED -> LockedHeader(state)
                             Stage.BREATHING -> Breather(seconds, total)
                             Stage.UNLOCKED -> UnlockedHeader(state)
@@ -174,6 +180,7 @@ fun LockScreen(
                         verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
                         when (shown) {
+                            Stage.QUIET -> Unit
                             Stage.UNLOCKED -> Button(
                                 onClick = onOpenApp,
                                 shapes = ButtonDefaults.shapes(),
@@ -257,6 +264,56 @@ private fun AmbientGlow(stage: Stage) {
                 )
             }
     )
+}
+
+/** Quiet hours: a moon instead of the app's time, and when it opens again */
+@Composable
+private fun QuietHeader(state: LockUiState) {
+    val context = LocalContext.current
+    val until = formatMinuteOfDay(state.quietEndMinute, DateFormat.is24HourFormat(context))
+    val drift = rememberInfiniteTransition(label = "moon")
+    val bob by drift.animateFloat(-6f, 6f, infiniteRepeatable(tween(3_200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "moon bob")
+    val scheme = MaterialTheme.colorScheme
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier
+                .rise(order = 0, distance = 0.dp, startScale = 0.6f)
+                .size(132.dp)
+                .graphicsLayer { translationY = bob * density }
+                .clip(MaterialShapes.Cookie9Sided.toShape())
+                .background(Brush.linearGradient(listOf(scheme.tertiaryContainer, scheme.primaryContainer))),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Rounded.Bedtime, contentDescription = null, tint = scheme.onTertiaryContainer, modifier = Modifier.size(56.dp))
+        }
+        Spacer(Modifier.height(Spacing.lg))
+        Row(
+            Modifier
+                .rise(order = 1)
+                .clip(CircleShape)
+                .background(scheme.tertiary.copy(alpha = 0.12f))
+                .padding(horizontal = Spacing.md, vertical = Spacing.xs + Spacing.xxs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+        ) {
+            Text("QUIET HOURS", style = MaterialTheme.typography.labelMedium, color = scheme.tertiary)
+        }
+        Spacer(Modifier.height(Spacing.md))
+        Text(
+            "${state.label} is resting",
+            style = MaterialTheme.typography.displaySmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(max = 340.dp).rise(order = 2)
+        )
+        Spacer(Modifier.height(Spacing.sm))
+        Text(
+            "It opens again at $until. Time to wind down.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = scheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(max = 320.dp).rise(order = 3)
+        )
+    }
 }
 
 @Composable

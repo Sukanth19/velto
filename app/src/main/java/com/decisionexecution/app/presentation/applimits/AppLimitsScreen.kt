@@ -88,6 +88,12 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.decisionexecution.app.domain.model.AppLimit
 import com.decisionexecution.app.domain.model.AppLimitSettings
+import com.decisionexecution.app.domain.model.QuietHours
+import com.decisionexecution.app.domain.service.formatMinuteOfDay
+import android.text.format.DateFormat
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import com.decisionexecution.app.domain.model.UnlockChallenge
 import com.decisionexecution.app.domain.service.formatUsage
 import com.decisionexecution.app.domain.service.nextUnlockMinutes
@@ -132,7 +138,8 @@ fun AppLimitsScreen(onBack: () -> Unit, viewModel: AppLimitsViewModel = hiltView
         onFocusMinutesChanged = viewModel::onFocusMinutesChanged,
         onBreatheSecondsChanged = viewModel::onBreatheSecondsChanged,
         onShrinkUnlocksChanged = viewModel::onShrinkUnlocksChanged,
-        onShowCountdownChanged = viewModel::onShowCountdownChanged
+        onShowCountdownChanged = viewModel::onShowCountdownChanged,
+        onQuietHoursChanged = viewModel::onQuietHoursChanged
     )
 
     editing?.let { row ->
@@ -164,7 +171,8 @@ fun AppLimitsContent(
     onFocusMinutesChanged: (Int) -> Unit,
     onBreatheSecondsChanged: (Int) -> Unit,
     onShrinkUnlocksChanged: (Boolean) -> Unit,
-    onShowCountdownChanged: (Boolean) -> Unit
+    onShowCountdownChanged: (Boolean) -> Unit,
+    onQuietHoursChanged: (QuietHours) -> Unit
 ) {
     Scaffold(
         topBar = {
@@ -233,6 +241,7 @@ fun AppLimitsContent(
                     checked = state.settings.showCountdown,
                     onChange = onShowCountdownChanged
                 )
+                QuietHoursSetting(state.settings.quietHours, onQuietHoursChanged)
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -461,7 +470,8 @@ private fun LimitRowItem(row: LimitRow, showUsage: Boolean, active: Boolean, onC
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (showUsage) "${formatUsage(row.usedMinutes)} of ${formatUsage(row.allowanceMinutes)} today"
-                    else "${formatUsage(row.limit.dailyLimitMinutes)} a day",
+                    else row.limit.weekendLimitMinutes?.let { "${formatUsage(row.limit.dailyLimitMinutes)} weekdays · ${formatUsage(it)} weekends" }
+                        ?: "${formatUsage(row.limit.dailyLimitMinutes)} a day",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
@@ -484,6 +494,70 @@ private fun LimitRowItem(row: LimitRow, showUsage: Boolean, active: Boolean, onC
 private val UnlockChallenge.icon get() = when (this) {
     UnlockChallenge.FOCUS -> Icons.Rounded.Bolt
     UnlockChallenge.BREATHE -> Icons.Rounded.Air
+}
+
+/** A limit in minutes, snapping to [step], with the value shown beside its name */
+@Composable
+private fun LimitSlider(title: String, minutes: Float, range: IntRange, step: Int, onChange: (Float) -> Unit) {
+    Column {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(title, style = MaterialTheme.typography.labelLarge)
+            Text(formatUsage(minutes.roundToInt()), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        }
+        Slider(
+            value = minutes,
+            onValueChange = { onChange(((it / step).roundToInt() * step).toFloat().coerceIn(range.first.toFloat(), range.last.toFloat())) },
+            valueRange = range.first.toFloat()..range.last.toFloat()
+        )
+    }
+}
+
+/**
+ * Quiet hours: on or off, and from and to times that open a picker. While they're on, limited
+ * apps stay locked with no way to earn time.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QuietHoursSetting(quiet: QuietHours, onChange: (QuietHours) -> Unit) {
+    val context = LocalContext.current
+    val use24Hour = remember { DateFormat.is24HourFormat(context) }
+    var picking by remember { mutableStateOf<Boolean?>(null) } // true for the start, false for the end
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        SwitchRow(
+            title = "Quiet hours",
+            body = if (quiet.enabled) "Limited apps stay locked, with no unlocking, from ${formatMinuteOfDay(quiet.startMinute, use24Hour)} to ${formatMinuteOfDay(quiet.endMinute, use24Hour)}"
+            else "Lock limited apps completely overnight, whatever time is left",
+            checked = quiet.enabled,
+            onChange = { onChange(quiet.copy(enabled = it)) }
+        )
+        AnimatedVisibility(quiet.enabled, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                FilledTonalButton(onClick = { picking = true }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f)) {
+                    Text("From ${formatMinuteOfDay(quiet.startMinute, use24Hour)}")
+                }
+                FilledTonalButton(onClick = { picking = false }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f)) {
+                    Text("To ${formatMinuteOfDay(quiet.endMinute, use24Hour)}")
+                }
+            }
+        }
+    }
+    picking?.let { start ->
+        val minute = if (start) quiet.startMinute else quiet.endMinute
+        val state = rememberTimePickerState(minute / 60, minute % 60, use24Hour)
+        AlertDialog(
+            onDismissRequest = { picking = null },
+            title = { Text(if (start) "Quiet from" else "Quiet until") },
+            text = { TimePicker(state) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val picked = state.hour * 60 + state.minute
+                    onChange(if (start) quiet.copy(startMinute = picked) else quiet.copy(endMinute = picked))
+                    picking = null
+                }) { Text("Set") }
+            },
+            dismissButton = { TextButton(onClick = { picking = null }) { Text("Cancel") } }
+        )
+    }
 }
 
 /** A setting that's on or off, with a line saying what it does; the whole row toggles it */
@@ -536,6 +610,8 @@ private fun EditLimitDialog(row: LimitRow, showUsage: Boolean, onSave: (AppLimit
     val range = AppLimitSettings.LIMIT_RANGE
     val step = AppLimitSettings.LIMIT_STEP
     var minutes by remember(limit) { mutableFloatStateOf(limit.dailyLimitMinutes.toFloat()) }
+    var weekendOn by remember(limit) { mutableStateOf(limit.weekendLimitMinutes != null) }
+    var weekendMinutes by remember(limit) { mutableFloatStateOf((limit.weekendLimitMinutes ?: limit.dailyLimitMinutes * 2).coerceIn(range).toFloat()) }
     var challenge by remember(limit) { mutableStateOf(limit.challenge) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -550,18 +626,18 @@ private fun EditLimitDialog(row: LimitRow, showUsage: Boolean, onSave: (AppLimit
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Daily limit", style = MaterialTheme.typography.labelLarge)
-                    Text(formatUsage(minutes.roundToInt()), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                LimitSlider(if (weekendOn) "Weekdays" else "Daily limit", minutes, range, step) { minutes = it }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .toggleable(weekendOn, role = Role.Switch, onValueChange = { weekendOn = it }),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Different limit on weekends", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                    Switch(checked = weekendOn, onCheckedChange = null)
                 }
-                Slider(
-                    value = minutes,
-                    onValueChange = { minutes = ((it / step).roundToInt() * step).toFloat().coerceIn(range.first.toFloat(), range.last.toFloat()) },
-                    valueRange = range.first.toFloat()..range.last.toFloat()
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(formatUsage(range.first), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(formatUsage(range.last), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AnimatedVisibility(weekendOn, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                    LimitSlider("Saturday and Sunday", weekendMinutes, range, step) { weekendMinutes = it }
                 }
                 Spacer(Modifier.height(Spacing.xs))
                 Text("To unlock", style = MaterialTheme.typography.labelLarge)
@@ -578,7 +654,15 @@ private fun EditLimitDialog(row: LimitRow, showUsage: Boolean, onSave: (AppLimit
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(limit.copy(dailyLimitMinutes = minutes.roundToInt(), challenge = challenge)) }) { Text("Save") }
+            TextButton(onClick = {
+                onSave(
+                    limit.copy(
+                        dailyLimitMinutes = minutes.roundToInt(),
+                        challenge = challenge,
+                        weekendLimitMinutes = weekendMinutes.roundToInt().takeIf { weekendOn }
+                    )
+                )
+            }) { Text("Save") }
         },
         dismissButton = {
             TextButton(
