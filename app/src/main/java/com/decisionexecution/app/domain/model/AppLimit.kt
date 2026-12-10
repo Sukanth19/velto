@@ -27,13 +27,15 @@ data class AppLimit(
  * @property unlockMinutes How much extra time one unlock buys
  * @property focusMinutes How long the focus challenge is
  * @property breatheSeconds How long the breathing challenge is
+ * @property shrinkUnlocks Each unlock of the same app on the same day is worth half the one before
  */
 data class AppLimitSettings(
     val enabled: Boolean = false,
     val limits: List<AppLimit> = emptyList(),
     val unlockMinutes: Int = 10,
     val focusMinutes: Int = 5,
-    val breatheSeconds: Int = 20
+    val breatheSeconds: Int = 20,
+    val shrinkUnlocks: Boolean = true
 ) {
     fun limitFor(packageName: String): AppLimit? = limits.find { it.packageName == packageName }
 

@@ -627,6 +627,18 @@ class ScreensRenderTest {
     }
 
     @Test
+    fun lockScreenSaysASecondUnlockIsShorter() {
+        val state = LockUiState(
+            packageName = "com.example.feed", label = "Feed", usedMinutes = 40, allowanceMinutes = 40,
+            challenge = UnlockChallenge.BREATHE, unlockMinutes = 5, unlocksToday = 1
+        )
+        render("lock_second_unlock") { LockScreen(state, {}, {}, {}, {}) }
+
+        composeRule.onNodeWithText("Earn 5 more minutes").assertIsDisplayed()
+        composeRule.onNodeWithText("This is your second unlock today", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun lockScreenBreathesWhenThereAreNoTasks() {
         val state = LockUiState(packageName = "com.example.feed", label = "Feed", usedMinutes = 30, allowanceMinutes = 30, bestTask = null)
         render("lock_breathe", ThemeMode.DARK) { LockScreen(state, {}, {}, {}, {}) }
@@ -664,7 +676,7 @@ class ScreensRenderTest {
             canDrawOverlays = false
         )
         render("app_limits") {
-            AppLimitsContent(state, remember { SnackbarHostState() }, {}, {}, {}, {}, {}, {}, {}, {}, {})
+            AppLimitsContent(state, remember { SnackbarHostState() }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
         }
 
         composeRule.onNodeWithText("1 h 43 min").assertIsDisplayed()

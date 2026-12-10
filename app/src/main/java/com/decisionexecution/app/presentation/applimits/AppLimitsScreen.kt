@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -89,6 +90,7 @@ import com.decisionexecution.app.domain.model.AppLimit
 import com.decisionexecution.app.domain.model.AppLimitSettings
 import com.decisionexecution.app.domain.model.UnlockChallenge
 import com.decisionexecution.app.domain.service.formatUsage
+import com.decisionexecution.app.domain.service.nextUnlockMinutes
 import com.decisionexecution.app.presentation.theme.Spacing
 import kotlin.math.roundToInt
 
@@ -128,7 +130,8 @@ fun AppLimitsScreen(onBack: () -> Unit, viewModel: AppLimitsViewModel = hiltView
         onAddApp = viewModel::onAddApp,
         onUnlockMinutesChanged = viewModel::onUnlockMinutesChanged,
         onFocusMinutesChanged = viewModel::onFocusMinutesChanged,
-        onBreatheSecondsChanged = viewModel::onBreatheSecondsChanged
+        onBreatheSecondsChanged = viewModel::onBreatheSecondsChanged,
+        onShrinkUnlocksChanged = viewModel::onShrinkUnlocksChanged
     )
 
     editing?.let { row ->
@@ -158,7 +161,8 @@ fun AppLimitsContent(
     onAddApp: () -> Unit,
     onUnlockMinutesChanged: (Int) -> Unit,
     onFocusMinutesChanged: (Int) -> Unit,
-    onBreatheSecondsChanged: (Int) -> Unit
+    onBreatheSecondsChanged: (Int) -> Unit,
+    onShrinkUnlocksChanged: (Boolean) -> Unit
 ) {
     Scaffold(
         topBar = {
@@ -226,6 +230,7 @@ fun AppLimitsContent(
                     selected = state.settings.unlockMinutes,
                     onSelect = onUnlockMinutesChanged
                 )
+                ShrinkUnlocksRow(state.settings.unlockMinutes, state.settings.shrinkUnlocks, onShrinkUnlocksChanged)
                 MinuteChoices(
                     title = "Focus first means focusing for",
                     choices = AppLimitSettings.FOCUS_CHOICES,
@@ -459,6 +464,31 @@ private fun LimitRowItem(row: LimitRow, showUsage: Boolean, active: Boolean, onC
 private val UnlockChallenge.icon get() = when (this) {
     UnlockChallenge.FOCUS -> Icons.Rounded.Bolt
     UnlockChallenge.BREATHE -> Icons.Rounded.Air
+}
+
+/** Halving each unlock of the day, with what that works out to for the amount picked above */
+@Composable
+private fun ShrinkUnlocksRow(baseMinutes: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val steps = (0..2).map { nextUnlockMinutes(baseMinutes, it, shrink = true) }.distinct()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .toggleable(checked, role = Role.Switch, onValueChange = onChange)
+            .padding(vertical = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Each unlock gives less", style = MaterialTheme.typography.labelLarge)
+            Text(
+                if (checked) steps.joinToString(", then ", postfix = " min on the same app") else "Every unlock gives the full $baseMinutes min",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.width(Spacing.sm))
+        Switch(checked = checked, onCheckedChange = null)
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

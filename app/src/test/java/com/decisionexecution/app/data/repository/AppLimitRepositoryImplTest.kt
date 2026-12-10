@@ -68,6 +68,27 @@ class AppLimitRepositoryImplTest {
     }
 
     @Test
+    fun `unlocks are counted per app for the day`() = runTest {
+        val repo = AppLimitRepositoryImpl(prefs)
+        val today = LocalDate.of(2026, 11, 30)
+        assertEquals(0, repo.unlockCount("com.yt", today))
+        repo.grantUnlock("com.yt", 10, today)
+        repo.grantUnlock("com.yt", 5, today)
+        repo.grantUnlock("com.insta", 10, today)
+        assertEquals(2, AppLimitRepositoryImpl(prefs).unlockCount("com.yt", today))
+        assertEquals(1, repo.unlockCount("com.insta", today))
+        assertEquals(0, repo.unlockCount("com.yt", today.plusDays(1)))
+    }
+
+    @Test
+    fun `shrinking unlocks is on by default and can be turned off`() = runTest {
+        val repo = AppLimitRepositoryImpl(prefs)
+        assertTrue(repo.currentSettings().shrinkUnlocks)
+        repo.setShrinkUnlocks(false)
+        assertFalse(AppLimitRepositoryImpl(prefs).currentSettings().shrinkUnlocks)
+    }
+
+    @Test
     fun `a focus challenge is remembered until it's paid out`() = runTest {
         val repo = AppLimitRepositoryImpl(prefs)
         val pending = PendingFocusUnlock("com.yt", 1_000L, 5)

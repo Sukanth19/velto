@@ -46,19 +46,27 @@ class AppLimitRepositoryImpl(private val prefs: SharedPreferences) : AppLimitRep
     override suspend fun setBreatheSeconds(seconds: Int) =
         update { it.copy(breatheSeconds = seconds.coerceIn(AppLimitSettings.BREATHE_RANGE)) }
 
+    override suspend fun setShrinkUnlocks(shrink: Boolean) = update { it.copy(shrinkUnlocks = shrink) }
+
     override fun bonusMinutes(packageName: String, day: LocalDate): Int =
-        bonuses(day).optInt(packageName, 0)
+        dayRecord(KEY_BONUSES, day).optInt(packageName, 0)
+
+    override fun unlockCount(packageName: String, day: LocalDate): Int =
+        dayRecord(KEY_UNLOCK_COUNTS, day).optInt(packageName, 0)
 
     override suspend fun grantUnlock(packageName: String, minutes: Int, day: LocalDate) = addBonus(packageName, minutes, day)
 
     @Synchronized
     private fun addBonus(packageName: String, minutes: Int, day: LocalDate) {
-        val today = bonuses(day)
-        today.put(packageName, today.optInt(packageName, 0) + minutes)
-        // Only the one day is kept, so this never grows past the number of limited apps
+        val bonuses = dayRecord(KEY_BONUSES, day)
+        bonuses.put(packageName, bonuses.optInt(packageName, 0) + minutes)
+        val counts = dayRecord(KEY_UNLOCK_COUNTS, day)
+        counts.put(packageName, counts.optInt(packageName, 0) + 1)
+        // Only the one day is kept, so these never grow past the number of limited apps
         prefs.edit {
             putLong(KEY_BONUS_DAY, day.toEpochDay())
-            putString(KEY_BONUSES, today.toString())
+            putString(KEY_BONUSES, bonuses.toString())
+            putString(KEY_UNLOCK_COUNTS, counts.toString())
         }
     }
 
@@ -77,10 +85,10 @@ class AppLimitRepositoryImpl(private val prefs: SharedPreferences) : AppLimitRep
         this.pending.value = pending
     }
 
-    /** Today's unlocks; stale ones from an earlier day read as none */
-    private fun bonuses(day: LocalDate): JSONObject {
+    /** One of today's per-app records under [key]; stale ones from an earlier day read as empty */
+    private fun dayRecord(key: String, day: LocalDate): JSONObject {
         if (prefs.getLong(KEY_BONUS_DAY, Long.MIN_VALUE) != day.toEpochDay()) return JSONObject()
-        return runCatching { JSONObject(prefs.getString(KEY_BONUSES, null) ?: "{}") }.getOrElse { JSONObject() }
+        return runCatching { JSONObject(prefs.getString(key, null) ?: "{}") }.getOrElse { JSONObject() }
     }
 
     @Synchronized
@@ -91,6 +99,7 @@ class AppLimitRepositoryImpl(private val prefs: SharedPreferences) : AppLimitRep
             putInt(KEY_UNLOCK_MINUTES, next.unlockMinutes)
             putInt(KEY_FOCUS_MINUTES, next.focusMinutes)
             putInt(KEY_BREATHE_SECONDS, next.breatheSeconds)
+            putBoolean(KEY_SHRINK_UNLOCKS, next.shrinkUnlocks)
             putString(KEY_LIMITS, encode(next.limits))
         }
         settings.value = next
@@ -105,7 +114,8 @@ class AppLimitRepositoryImpl(private val prefs: SharedPreferences) : AppLimitRep
             focusMinutes = prefs.getInt(KEY_FOCUS_MINUTES, defaults.focusMinutes),
             // Breathers used to be a fixed minute, so there's nothing stored to carry over
             breatheSeconds = prefs.getInt(KEY_BREATHE_SECONDS, defaults.breatheSeconds)
-                .coerceIn(AppLimitSettings.BREATHE_RANGE)
+                .coerceIn(AppLimitSettings.BREATHE_RANGE),
+            shrinkUnlocks = prefs.getBoolean(KEY_SHRINK_UNLOCKS, defaults.shrinkUnlocks)
         )
     }
 
@@ -152,6 +162,8 @@ class AppLimitRepositoryImpl(private val prefs: SharedPreferences) : AppLimitRep
         private const val KEY_BREATHE_SECONDS = "breathe_seconds"
         private const val KEY_BONUS_DAY = "bonus_day"
         private const val KEY_BONUSES = "bonuses"
+        private const val KEY_UNLOCK_COUNTS = "unlock_counts"
+        private const val KEY_SHRINK_UNLOCKS = "shrink_unlocks"
         private const val KEY_PENDING_PACKAGE = "pending_package"
         private const val KEY_PENDING_SINCE = "pending_since"
         private const val KEY_PENDING_MINUTES = "pending_minutes"

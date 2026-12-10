@@ -93,4 +93,15 @@ class AppUsageTest : StringSpec({
         formatUsage(60) shouldBe "1 h"
         formatUsage(80) shouldBe "1 h 20 min"
     }
+
+    "each unlock of the day is worth half the last, never under two minutes" {
+        (0..4).map { nextUnlockMinutes(10, it, shrink = true) } shouldBe listOf(10, 5, 2, 2, 2)
+        (0..3).map { nextUnlockMinutes(30, it, shrink = true) } shouldBe listOf(30, 15, 7, 3)
+        nextUnlockMinutes(1, 3, shrink = true) shouldBe 1
+        nextUnlockMinutes(10, 500, shrink = true) shouldBe 2
+    }
+
+    "with shrinking off every unlock is the full amount" {
+        nextUnlockMinutes(10, 5, shrink = false) shouldBe 10
+    }
 })

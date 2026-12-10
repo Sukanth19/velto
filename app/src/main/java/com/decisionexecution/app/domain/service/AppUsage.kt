@@ -88,6 +88,19 @@ fun foregroundMillis(events: List<AppEvent>, from: Long, now: Long): Map<String,
 fun allowanceMillis(dailyLimitMinutes: Int, bonusMinutes: Int): Long =
     (dailyLimitMinutes + bonusMinutes).coerceAtLeast(0) * 60_000L
 
+/**
+ * What the next unlock of an app is worth, once [unlocksTaken] have been earned on it today. With
+ * [shrink] each one is half the last, down to [MIN_UNLOCK_MINUTES], so unlocking again and again
+ * gets less and less worth it: 10 min, then 5, then 2.
+ */
+fun nextUnlockMinutes(baseMinutes: Int, unlocksTaken: Int, shrink: Boolean): Int {
+    if (!shrink || unlocksTaken <= 0) return baseMinutes
+    val halved = baseMinutes shr unlocksTaken.coerceAtMost(30)
+    return minOf(baseMinutes, maxOf(MIN_UNLOCK_MINUTES, halved))
+}
+
+const val MIN_UNLOCK_MINUTES = 2
+
 /** Whole minutes left, rounded down, never negative */
 fun usageMinutesLeft(usedMillis: Long, allowanceMillis: Long): Int =
     ((allowanceMillis - usedMillis).coerceAtLeast(0L) / 60_000L).toInt()

@@ -12,6 +12,7 @@ import com.decisionexecution.app.domain.service.FocusSessionManager
 import com.decisionexecution.app.domain.usecase.GetBestTaskUseCase
 import com.decisionexecution.app.domain.usecase.StartTimeboxedFocusUseCase
 import com.decisionexecution.app.domain.service.allowanceMillis
+import com.decisionexecution.app.domain.service.nextUnlockMinutes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +31,11 @@ data class LockUiState(
     val usedMinutes: Int = 0,
     val allowanceMinutes: Int = 0,
     val challenge: UnlockChallenge = UnlockChallenge.FOCUS,
+    /** What the next unlock is worth, after any shrinking for unlocks already taken today */
     val unlockMinutes: Int = 10,
+    /** Unlocks this app has had today */
+    val unlocksToday: Int = 0,
+    val shrinkUnlocks: Boolean = true,
     val focusMinutes: Int = 5,
     val breatheSeconds: Int = 20,
     /** What the focus challenge would work on; null when there are no tasks */
@@ -77,13 +82,18 @@ class LockViewModel @Inject constructor(
                 val limit = settings.limitFor(packageName)
                 // Re-read on every change: a focus unlock paid out clears the pending challenge, which lands here
                 val bonus = repository.bonusMinutes(packageName)
+                val taken = repository.unlockCount(packageName)
                 val allowance = (allowanceMillis(limit?.dailyLimitMinutes ?: 0, bonus) / 60_000L).toInt()
                 val current = _uiState.value
                 current.copy(
                     label = limit?.label ?: packageName,
                     allowanceMinutes = allowance,
                     challenge = limit?.challenge ?: UnlockChallenge.BREATHE,
-                    unlockMinutes = settings.unlockMinutes,
+                    // Frozen once unlocked, so the screen keeps saying what was just earned
+                    unlockMinutes = if (current.unlocked) current.unlockMinutes
+                    else nextUnlockMinutes(settings.unlockMinutes, taken, settings.shrinkUnlocks),
+                    unlocksToday = if (current.unlocked) current.unlocksToday else taken,
+                    shrinkUnlocks = settings.shrinkUnlocks,
                     focusMinutes = settings.focusMinutes,
                     breatheSeconds = settings.breatheSeconds,
                     bestTask = best,

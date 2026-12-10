@@ -192,8 +192,8 @@ fun LockScreen(
                                 ChallengeCard(
                                     icon = Icons.Rounded.Spa,
                                     title = "Earn ${state.unlockMinutes} more minutes",
-                                    body = if (state.challenge == UnlockChallenge.FOCUS) "No tasks to focus on, so take a breather instead."
-                                    else "Breathe slowly with the shape for ${state.breatheSeconds} seconds.",
+                                    body = (if (state.challenge == UnlockChallenge.FOCUS) "No tasks to focus on, so take a breather instead."
+                                    else "Breathe slowly with the shape for ${state.breatheSeconds} seconds.") + shrinkNote(state),
                                     actionIcon = Icons.Rounded.Air,
                                     action = "Start breathing",
                                     onAction = { seconds = 0; breathing = true }
@@ -206,7 +206,7 @@ fun LockScreen(
                                         state.focusPending && state.focusing -> "Finish your focus session and ${state.label} unlocks."
                                         state.focusing -> "You're mid-session. Finish it and ${state.label} unlocks."
                                         else -> "Focus for ${state.focusMinutes} minutes on “${state.bestTask?.title}”."
-                                    },
+                                    } + shrinkNote(state),
                                     actionIcon = Icons.Rounded.Bolt,
                                     action = if (state.focusing) "Back to focus" else "Focus ${state.focusMinutes} min",
                                     onAction = onStartFocus
@@ -225,6 +225,13 @@ fun LockScreen(
         }
     }
 }
+
+/** Says why this unlock is worth less than the first one was, when it is */
+private fun shrinkNote(state: LockUiState): String =
+    if (state.shrinkUnlocks && state.unlocksToday > 0) {
+        val nth = when (state.unlocksToday + 1) { 2 -> "second"; 3 -> "third"; else -> "${state.unlocksToday + 1}th" }
+        " This is your $nth unlock today, so it's shorter."
+    } else ""
 
 /** A soft wash of colour behind the top half that slowly swells, stronger while breathing */
 @Composable

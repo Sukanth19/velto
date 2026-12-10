@@ -126,6 +126,10 @@ class AppLimitsViewModel @Inject constructor(
         viewModelScope.launch { repository.setBreatheSeconds(seconds) }
     }
 
+    fun onShrinkUnlocksChanged(shrink: Boolean) {
+        viewModelScope.launch { repository.setShrinkUnlocks(shrink) }
+    }
+
     private fun rows(settings: AppLimitSettings): List<LimitRow> = settings.limits.map { limit ->
         LimitRow(
             limit = limit,

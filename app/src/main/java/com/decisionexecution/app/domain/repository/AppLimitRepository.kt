@@ -20,10 +20,13 @@ interface AppLimitRepository {
     suspend fun setUnlockMinutes(minutes: Int)
     suspend fun setFocusMinutes(minutes: Int)
     suspend fun setBreatheSeconds(seconds: Int)
+    suspend fun setShrinkUnlocks(shrink: Boolean)
 
     /** Extra minutes unlocks have added to [packageName] on [day] */
     fun bonusMinutes(packageName: String, day: LocalDate = LocalDate.now()): Int
-    /** Adds one unlock's worth of time to [packageName] for [day] */
+    /** How many unlocks [packageName] has had on [day] */
+    fun unlockCount(packageName: String, day: LocalDate = LocalDate.now()): Int
+    /** Adds one unlock's worth of time to [packageName] for [day], and counts it */
     suspend fun grantUnlock(packageName: String, minutes: Int, day: LocalDate = LocalDate.now())
 
     fun pendingFocusUnlock(): Flow<PendingFocusUnlock?>

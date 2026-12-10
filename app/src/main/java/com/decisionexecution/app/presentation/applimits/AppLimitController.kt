@@ -6,6 +6,7 @@ import android.content.Intent
 import com.decisionexecution.app.domain.model.PendingFocusUnlock
 import com.decisionexecution.app.domain.repository.AppLimitRepository
 import com.decisionexecution.app.domain.repository.PerformanceRepository
+import com.decisionexecution.app.domain.service.nextUnlockMinutes
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -68,10 +69,11 @@ class AppLimitController @Inject constructor(
         }
         if (!isEarned(pending, focusedMinutes)) return
         val settings = repository.currentSettings()
-        repository.grantUnlock(pending.packageName, settings.unlockMinutes)
+        val minutes = nextUnlockMinutes(settings.unlockMinutes, repository.unlockCount(pending.packageName), settings.shrinkUnlocks)
+        repository.grantUnlock(pending.packageName, minutes)
         repository.setPendingFocusUnlock(null)
         val label = settings.limitFor(pending.packageName)?.label ?: pending.packageName
-        notifications.unlocked(pending.packageName, label, settings.unlockMinutes)
+        notifications.unlocked(pending.packageName, label, minutes)
     }
 }
 
