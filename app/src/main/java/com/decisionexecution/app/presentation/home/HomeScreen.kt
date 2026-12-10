@@ -1,5 +1,7 @@
 package com.decisionexecution.app.presentation.home
 
+import com.decisionexecution.app.presentation.components.animatedCount
+import com.decisionexecution.app.presentation.components.bumpOnIncrease
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -193,9 +195,9 @@ fun HomeScreen(
             }
             DailyGoalCard(focusMinutes = uiState.totalFocusTimeToday, goalMinutes = uiState.dailyFocusGoal)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                StatTile(Icons.Rounded.CheckCircle, uiState.completedTasksToday.toString(), "Done today", Modifier.weight(1f))
-                StatTile(Icons.Rounded.Timer, formatMinutes(uiState.totalFocusTimeToday), "Focus", Modifier.weight(1f))
-                StatTile(Icons.AutoMirrored.Rounded.TrendingUp, "${uiState.consistencyScore.roundToInt()}%", "Consistency", Modifier.weight(1f))
+                StatTile(Icons.Rounded.CheckCircle, uiState.completedTasksToday, { it.toString() }, "Done today", Modifier.weight(1f))
+                StatTile(Icons.Rounded.Timer, uiState.totalFocusTimeToday, ::formatMinutes, "Focus", Modifier.weight(1f))
+                StatTile(Icons.AutoMirrored.Rounded.TrendingUp, uiState.consistencyScore.roundToInt(), { "$it%" }, "Consistency", Modifier.weight(1f))
             }
             // Room for the extended FAB
             Spacer(Modifier.height(72.dp))
@@ -677,8 +679,10 @@ private fun DailyGoalCard(focusMinutes: Int, goalMinutes: Int) {
     }
 }
 
+/** One of today's numbers; it counts up as Home opens and gives a little bump when it goes up */
 @Composable
-private fun StatTile(icon: ImageVector, value: String, label: String, modifier: Modifier = Modifier) {
+private fun StatTile(icon: ImageVector, value: Int, format: (Int) -> String, label: String, modifier: Modifier = Modifier) {
+    val shown = animatedCount(value)
     Surface(
         // Read as one item ("3, Done today") rather than two fragments
         modifier = modifier.semantics(mergeDescendants = true) {},
@@ -688,7 +692,13 @@ private fun StatTile(icon: ImageVector, value: String, label: String, modifier: 
         // Three tiles share a phone's width, so keep the padding and type compact
         Column(Modifier.padding(Spacing.sm + Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-            Text(value, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                format(shown),
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.bumpOnIncrease(value)
+            )
             Text(
                 label,
                 style = MaterialTheme.typography.labelSmall,
