@@ -1,5 +1,8 @@
 package com.decisionexecution.app.presentation.widget
 
+import com.decisionexecution.app.domain.model.ThemePalette
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import android.os.Build
 import android.content.Context
 import androidx.glance.appwidget.updateAll
 import androidx.work.CoroutineWorker
@@ -48,6 +51,15 @@ class WidgetUpdater @Inject constructor(
     private val getProgressUseCase: GetProgressUseCase
 ) {
     fun start(scope: CoroutineScope) {
+        scope.launch {
+            // Widgets follow the palette chosen in Settings, so a change redraws them all
+            preferencesRepository.getPreferences().map { it.themePalette }.distinctUntilChanged().drop(1)
+                .collect { safely { refreshedWidgets().forEach { it.updateAll(context) }; FocusTimerWidget().updateAll(context) } }
+        }
+        scope.launch {
+            preferencesRepository.getPreferences().map { it.themePalette }.distinctUntilChanged()
+                .collect { palette -> safely { publishPreviews(context, palette) } }
+        }
         scope.launch {
             getBestTaskUseCase()
                 .map(::bestTaskWidgetState)
@@ -147,3 +159,27 @@ class BestTaskWidgetUpdateWorker(
         }
     }
 }
+
+/**
+ * On Android 15+ the widget picker shows each widget drawn live from [GlanceAppWidget.providePreview]
+ * once it's been handed over. Android limits how often that can happen, so it's done once per app
+ * version and palette; older versions use the picture in each widget's info file instead.
+ */
+internal suspend fun publishPreviews(context: Context, palette: ThemePalette) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
+    val prefs = context.getSharedPreferences("widget_previews", Context.MODE_PRIVATE)
+    val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode }.getOrDefault(0L)
+    val key = "$version:${palette.name}"
+    if (prefs.getString("published", null) == key) return
+    val manager = GlanceAppWidgetManager(context)
+    val results = PREVIEW_RECEIVERS.map { manager.setWidgetPreviews(it) }
+    // Rate limited means try again another time; anything else is as done as it'll get
+    if (results.none { it == GlanceAppWidgetManager.SET_WIDGET_PREVIEWS_RESULT_RATE_LIMITED }) {
+        prefs.edit().putString("published", key).apply()
+    }
+}
+
+private val PREVIEW_RECEIVERS = listOf(
+    BestTaskWidgetReceiver::class, FocusTimerWidgetReceiver::class, TodayWidgetReceiver::class, TopTasksWidgetReceiver::class,
+    HabitsWidgetReceiver::class, MoodWidgetReceiver::class, CaptureWidgetReceiver::class, LevelWidgetReceiver::class
+)
