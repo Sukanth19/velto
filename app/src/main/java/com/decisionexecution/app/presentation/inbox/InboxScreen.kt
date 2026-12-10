@@ -1,5 +1,8 @@
 package com.decisionexecution.app.presentation.inbox
 
+import com.decisionexecution.app.presentation.components.enterInOrder
+import com.decisionexecution.app.presentation.components.rememberListEntrance
+import androidx.compose.foundation.lazy.itemsIndexed
 import com.decisionexecution.app.presentation.components.EmptyArt
 import com.decisionexecution.app.presentation.components.EmptyMotion
 import androidx.compose.foundation.background
@@ -94,17 +97,18 @@ fun InboxScreen(
                 if (!uiState.isLoading && uiState.items.isEmpty()) {
                     InboxZero()
                 } else {
+                    val entrance = rememberListEntrance()
                     LazyColumn(
                         contentPadding = PaddingValues(start = Spacing.md, end = Spacing.md, bottom = Spacing.xl),
                         verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
-                        items(uiState.items, key = { it.id }) { item ->
+                        itemsIndexed(uiState.items, key = { _, item -> item.id }) { i, item ->
                             InboxCard(
                                 item = item,
                                 onMakeTask = { onMakeTask(item) },
                                 onMakeHabit = { viewModel.onMakeHabit(item) },
                                 onDismiss = { viewModel.onDismiss(item) },
-                                modifier = Modifier.animateItem()
+                                modifier = Modifier.animateItem().enterInOrder(entrance, i)
                             )
                         }
                     }

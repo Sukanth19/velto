@@ -1,5 +1,7 @@
 package com.decisionexecution.app.presentation.tasks
 
+import com.decisionexecution.app.presentation.components.enterInOrder
+import com.decisionexecution.app.presentation.components.rememberListEntrance
 import com.decisionexecution.app.presentation.components.EmptyArt
 import com.decisionexecution.app.presentation.components.EmptyMotion
 import androidx.compose.animation.AnimatedContent
@@ -252,6 +254,12 @@ private fun TaskList(
     onShowActions: (Task) -> Unit,
     onOpenTask: (String) -> Unit
 ) {
+    val entrance = rememberListEntrance()
+    // One running order down the whole list, headers included, for the entrance
+    val order = remember(sections) {
+        var n = 0
+        buildMap { sections.forEach { (category, tasks) -> put("header-$category", n++); tasks.forEach { put(it.id, n++) } } }
+    }
     LazyColumn(
         contentPadding = PaddingValues(start = Spacing.md, end = Spacing.md, top = Spacing.sm, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -265,6 +273,7 @@ private fun TaskList(
                     accent = category.color(),
                     modifier = Modifier
                         .animateItem()
+                        .enterInOrder(entrance, order["header-$category"] ?: 0)
                         .padding(top = Spacing.md, bottom = Spacing.xs)
                 )
             }
@@ -274,7 +283,7 @@ private fun TaskList(
                     onComplete = { onComplete(task.id) },
                     onShowActions = { onShowActions(task) },
                     onClick = { onOpenTask(task.id) },
-                    modifier = Modifier.animateItem()
+                    modifier = Modifier.animateItem().enterInOrder(entrance, order[task.id] ?: 0)
                 )
             }
         }

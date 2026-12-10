@@ -1,5 +1,8 @@
 package com.decisionexecution.app.presentation.habits
 
+import com.decisionexecution.app.presentation.components.enterInOrder
+import com.decisionexecution.app.presentation.components.rememberListEntrance
+import androidx.compose.foundation.lazy.itemsIndexed
 import com.decisionexecution.app.presentation.components.EmptyArt
 import com.decisionexecution.app.presentation.components.EmptyMotion
 import androidx.compose.animation.animateColorAsState
@@ -84,20 +87,23 @@ fun HabitsScreen(viewModel: HabitsViewModel = hiltViewModel()) {
                     LoadingIndicator()
                 }
                 uiState.habits.isEmpty() -> EmptyHabits(Modifier.padding(padding)) { adding = true }
-                else -> LazyColumn(
+                else -> {
+                val entrance = rememberListEntrance()
+                LazyColumn(
                     contentPadding = PaddingValues(start = Spacing.md, end = Spacing.md, top = Spacing.sm, bottom = 96.dp),
                     verticalArrangement = Arrangement.spacedBy(Spacing.sm),
                     modifier = Modifier.fillMaxSize().padding(padding)
                 ) {
-                    item(key = "heatmap") { HeatmapCard(uiState.heatmap) }
-                    items(uiState.habits, key = { it.habit.id }) { row ->
+                    item(key = "heatmap") { Box(Modifier.enterInOrder(entrance, 0)) { HeatmapCard(uiState.heatmap) } }
+                    itemsIndexed(uiState.habits, key = { _, row -> row.habit.id }) { i, row ->
                         HabitCard(
                             row = row,
                             onToggle = { viewModel.onToggle(row.habit.id, it) },
                             onLongPress = { deleting = row },
-                            modifier = Modifier.animateItem()
+                            modifier = Modifier.animateItem().enterInOrder(entrance, i + 1)
                         )
                     }
+                }
                 }
             }
         }

@@ -1,5 +1,9 @@
 package com.decisionexecution.app.presentation.journal
 
+import com.decisionexecution.app.presentation.components.enterInOrder
+import com.decisionexecution.app.presentation.components.rememberListEntrance
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -52,6 +56,7 @@ fun JournalScreen(onBack: () -> Unit, viewModel: JournalViewModel = hiltViewMode
                 Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { LoadingIndicator() }
                 return@Scaffold
             }
+            val entrance = rememberListEntrance()
             LazyColumn(
                 contentPadding = PaddingValues(start = Spacing.md, end = Spacing.md, bottom = Spacing.xl),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -59,12 +64,14 @@ fun JournalScreen(onBack: () -> Unit, viewModel: JournalViewModel = hiltViewMode
             ) {
                 item { MoodCheckInCard(uiState.today, viewModel::onSave) }
                 item { InsightCard(insights) }
-                item { MoodChart(insights.entries) }
-                item { YearInPixels(uiState.year) }
+                item { Box(Modifier.enterInOrder(entrance, 0)) { MoodChart(insights.entries) } }
+                item { Box(Modifier.enterInOrder(entrance, 1)) { YearInPixels(uiState.year) } }
                 if (insights.entries.isNotEmpty()) {
                     item { Text("Entries", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = Spacing.sm)) }
                 }
-                items(insights.entries, key = { it.day.toEpochDay() }) { EntryRow(it) }
+                itemsIndexed(insights.entries, key = { _, entry -> entry.day.toEpochDay() }) { i, entry ->
+                    Box(Modifier.enterInOrder(entrance, i + 2)) { EntryRow(entry) }
+                }
             }
         }
         ConfettiBurst(uiState.savedKey, origin = androidx.compose.ui.geometry.Offset(0.5f, 0.3f))
