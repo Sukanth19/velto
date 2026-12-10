@@ -131,7 +131,8 @@ fun AppLimitsScreen(onBack: () -> Unit, viewModel: AppLimitsViewModel = hiltView
         onUnlockMinutesChanged = viewModel::onUnlockMinutesChanged,
         onFocusMinutesChanged = viewModel::onFocusMinutesChanged,
         onBreatheSecondsChanged = viewModel::onBreatheSecondsChanged,
-        onShrinkUnlocksChanged = viewModel::onShrinkUnlocksChanged
+        onShrinkUnlocksChanged = viewModel::onShrinkUnlocksChanged,
+        onShowCountdownChanged = viewModel::onShowCountdownChanged
     )
 
     editing?.let { row ->
@@ -162,7 +163,8 @@ fun AppLimitsContent(
     onUnlockMinutesChanged: (Int) -> Unit,
     onFocusMinutesChanged: (Int) -> Unit,
     onBreatheSecondsChanged: (Int) -> Unit,
-    onShrinkUnlocksChanged: (Boolean) -> Unit
+    onShrinkUnlocksChanged: (Boolean) -> Unit,
+    onShowCountdownChanged: (Boolean) -> Unit
 ) {
     Scaffold(
         topBar = {
@@ -222,6 +224,17 @@ fun AppLimitsContent(
                 }
             }
 
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text("Heads-up", style = MaterialTheme.typography.titleMedium)
+                SwitchRow(
+                    title = "Countdown over the app",
+                    body = if (state.canDrawOverlays) "A small timer floats at the top for the last ${AppLimitSettings.WARN_MINUTES} minutes"
+                    else "Needs \"display over other apps\". Without it you get a notification instead",
+                    checked = state.settings.showCountdown,
+                    onChange = onShowCountdownChanged
+                )
+            }
+
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 Text("Unlocking", style = MaterialTheme.typography.titleMedium)
                 MinuteChoices(
@@ -230,7 +243,14 @@ fun AppLimitsContent(
                     selected = state.settings.unlockMinutes,
                     onSelect = onUnlockMinutesChanged
                 )
-                ShrinkUnlocksRow(state.settings.unlockMinutes, state.settings.shrinkUnlocks, onShrinkUnlocksChanged)
+                val unlockSteps = (0..2).map { nextUnlockMinutes(state.settings.unlockMinutes, it, shrink = true) }.distinct()
+                SwitchRow(
+                    title = "Each unlock gives less",
+                    body = if (state.settings.shrinkUnlocks) unlockSteps.joinToString(", then ", postfix = " min on the same app")
+                    else "Every unlock gives the full ${state.settings.unlockMinutes} min",
+                    checked = state.settings.shrinkUnlocks,
+                    onChange = onShrinkUnlocksChanged
+                )
                 MinuteChoices(
                     title = "Focus first means focusing for",
                     choices = AppLimitSettings.FOCUS_CHOICES,
@@ -466,22 +486,20 @@ private val UnlockChallenge.icon get() = when (this) {
     UnlockChallenge.BREATHE -> Icons.Rounded.Air
 }
 
-/** Halving each unlock of the day, with what that works out to for the amount picked above */
+/** A setting that's on or off, with a line saying what it does; the whole row toggles it */
 @Composable
-private fun ShrinkUnlocksRow(baseMinutes: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
-    val steps = (0..2).map { nextUnlockMinutes(baseMinutes, it, shrink = true) }.distinct()
+private fun SwitchRow(title: String, body: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
             .toggleable(checked, role = Role.Switch, onValueChange = onChange)
             .padding(vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Each unlock gives less", style = MaterialTheme.typography.labelLarge)
+            Text(title, style = MaterialTheme.typography.labelLarge)
             Text(
-                if (checked) steps.joinToString(", then ", postfix = " min on the same app") else "Every unlock gives the full $baseMinutes min",
+                body,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

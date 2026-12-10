@@ -28,6 +28,7 @@ data class AppLimit(
  * @property focusMinutes How long the focus challenge is
  * @property breatheSeconds How long the breathing challenge is
  * @property shrinkUnlocks Each unlock of the same app on the same day is worth half the one before
+ * @property showCountdown A timer floats over an app for its last few minutes
  */
 data class AppLimitSettings(
     val enabled: Boolean = false,
@@ -35,7 +36,8 @@ data class AppLimitSettings(
     val unlockMinutes: Int = 10,
     val focusMinutes: Int = 5,
     val breatheSeconds: Int = 20,
-    val shrinkUnlocks: Boolean = true
+    val shrinkUnlocks: Boolean = true,
+    val showCountdown: Boolean = true
 ) {
     fun limitFor(packageName: String): AppLimit? = limits.find { it.packageName == packageName }
 
@@ -47,6 +49,8 @@ data class AppLimitSettings(
         val FOCUS_CHOICES = listOf(5, 10, 15, 25)
         val LIMIT_RANGE = 5..240
         const val LIMIT_STEP = 5
+        /** When the heads-up and the countdown over the app start */
+        const val WARN_MINUTES = 5
         val BREATHE_CHOICES = listOf(15, 20, 30)
         val BREATHE_RANGE = 10..60
     }

@@ -676,13 +676,17 @@ class ScreensRenderTest {
             canDrawOverlays = false
         )
         render("app_limits") {
-            AppLimitsContent(state, remember { SnackbarHostState() }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+            AppLimitsContent(state, remember { SnackbarHostState() }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
         }
 
         composeRule.onNodeWithText("1 h 43 min").assertIsDisplayed()
         composeRule.onNodeWithText("1 of 3").assertIsDisplayed()
         composeRule.onNodeWithText("3 min left").assertIsDisplayed()
         composeRule.onNodeWithText("1 of 2").assertIsDisplayed()
+        composeRule.onNodeWithText("Countdown over the app").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("10, then 5, then 2 min on the same app").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("20 sec").performScrollTo().assertIsDisplayed()
+        save("app_limits_settings")
     }
 
     private fun render(

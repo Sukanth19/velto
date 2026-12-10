@@ -48,6 +48,8 @@ class AppLimitRepositoryImpl(private val prefs: SharedPreferences) : AppLimitRep
 
     override suspend fun setShrinkUnlocks(shrink: Boolean) = update { it.copy(shrinkUnlocks = shrink) }
 
+    override suspend fun setShowCountdown(show: Boolean) = update { it.copy(showCountdown = show) }
+
     override fun bonusMinutes(packageName: String, day: LocalDate): Int =
         dayRecord(KEY_BONUSES, day).optInt(packageName, 0)
 
@@ -100,6 +102,7 @@ class AppLimitRepositoryImpl(private val prefs: SharedPreferences) : AppLimitRep
             putInt(KEY_FOCUS_MINUTES, next.focusMinutes)
             putInt(KEY_BREATHE_SECONDS, next.breatheSeconds)
             putBoolean(KEY_SHRINK_UNLOCKS, next.shrinkUnlocks)
+            putBoolean(KEY_SHOW_COUNTDOWN, next.showCountdown)
             putString(KEY_LIMITS, encode(next.limits))
         }
         settings.value = next
@@ -115,7 +118,8 @@ class AppLimitRepositoryImpl(private val prefs: SharedPreferences) : AppLimitRep
             // Breathers used to be a fixed minute, so there's nothing stored to carry over
             breatheSeconds = prefs.getInt(KEY_BREATHE_SECONDS, defaults.breatheSeconds)
                 .coerceIn(AppLimitSettings.BREATHE_RANGE),
-            shrinkUnlocks = prefs.getBoolean(KEY_SHRINK_UNLOCKS, defaults.shrinkUnlocks)
+            shrinkUnlocks = prefs.getBoolean(KEY_SHRINK_UNLOCKS, defaults.shrinkUnlocks),
+            showCountdown = prefs.getBoolean(KEY_SHOW_COUNTDOWN, defaults.showCountdown)
         )
     }
 
@@ -164,6 +168,7 @@ class AppLimitRepositoryImpl(private val prefs: SharedPreferences) : AppLimitRep
         private const val KEY_BONUSES = "bonuses"
         private const val KEY_UNLOCK_COUNTS = "unlock_counts"
         private const val KEY_SHRINK_UNLOCKS = "shrink_unlocks"
+        private const val KEY_SHOW_COUNTDOWN = "show_countdown"
         private const val KEY_PENDING_PACKAGE = "pending_package"
         private const val KEY_PENDING_SINCE = "pending_since"
         private const val KEY_PENDING_MINUTES = "pending_minutes"

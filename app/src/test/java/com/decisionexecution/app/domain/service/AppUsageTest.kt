@@ -104,4 +104,13 @@ class AppUsageTest : StringSpec({
     "with shrinking off every unlock is the full amount" {
         nextUnlockMinutes(10, 5, shrink = false) shouldBe 10
     }
+
+    "the countdown reads minutes and seconds, rounding up until it locks" {
+        formatCountdown(5 * MIN) shouldBe "5:00"
+        formatCountdown(4 * MIN + 5_000) shouldBe "4:05"
+        formatCountdown(59_001) shouldBe "1:00"
+        formatCountdown(1) shouldBe "0:01"
+        formatCountdown(0) shouldBe "0:00"
+        formatCountdown(-500) shouldBe "0:00"
+    }
 })

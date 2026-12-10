@@ -89,6 +89,14 @@ class AppLimitRepositoryImplTest {
     }
 
     @Test
+    fun `the countdown is on by default and can be turned off`() = runTest {
+        val repo = AppLimitRepositoryImpl(prefs)
+        assertTrue(repo.currentSettings().showCountdown)
+        repo.setShowCountdown(false)
+        assertFalse(AppLimitRepositoryImpl(prefs).currentSettings().showCountdown)
+    }
+
+    @Test
     fun `a focus challenge is remembered until it's paid out`() = runTest {
         val repo = AppLimitRepositoryImpl(prefs)
         val pending = PendingFocusUnlock("com.yt", 1_000L, 5)

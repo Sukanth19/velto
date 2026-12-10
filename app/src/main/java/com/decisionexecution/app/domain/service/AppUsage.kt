@@ -105,6 +105,12 @@ const val MIN_UNLOCK_MINUTES = 2
 fun usageMinutesLeft(usedMillis: Long, allowanceMillis: Long): Int =
     ((allowanceMillis - usedMillis).coerceAtLeast(0L) / 60_000L).toInt()
 
+/** "4:05" for the countdown over an app, rounding up so it reads 0:01 until the moment it locks */
+fun formatCountdown(millisLeft: Long): String {
+    val seconds = ((millisLeft.coerceAtLeast(0L) + 999L) / 1_000L)
+    return "%d:%02d".format(seconds / 60, seconds % 60)
+}
+
 /** "45 min" or "1 h 20 min", for usage and limits */
 fun formatUsage(minutes: Int): String = when {
     minutes < 60 -> "$minutes min"

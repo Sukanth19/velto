@@ -12,6 +12,7 @@ import android.view.View
 import android.view.WindowManager
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.decisionexecution.app.domain.model.AppLimitSettings
 import com.decisionexecution.app.domain.repository.AppLimitRepository
 import com.decisionexecution.app.domain.service.ForegroundTracker
 import com.decisionexecution.app.domain.service.allowanceMillis
@@ -41,6 +42,7 @@ class AppLimitService : Service() {
     @Inject lateinit var notifications: AppLimitNotifications
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val pill by lazy { CountdownPill(this) }
     private var loop: Job? = null
 
     private val tracker = ForegroundTracker()
@@ -75,6 +77,7 @@ class AppLimitService : Service() {
 
     override fun onDestroy() {
         running = false
+        pill.hide()
         scope.cancel()
         super.onDestroy()
     }
@@ -92,6 +95,7 @@ class AppLimitService : Service() {
                 return
             }
             if (!power.isInteractive) {
+                pill.hide()
                 delay(SCREEN_OFF_TICK)
                 continue
             }
@@ -104,11 +108,17 @@ class AppLimitService : Service() {
                 val used = usedToday(limit.packageName, now)
                 val allowance = allowanceMillis(limit.dailyLimitMinutes, repository.bonusMinutes(limit.packageName))
                 val left = usageMinutesLeft(used, allowance)
+                val counting = settings.showCountdown && used < allowance && left < WARN_MINUTES &&
+                    UsageReader.canDrawOverlays(this)
+                if (counting) pill.show(limit.packageName, limit.label, allowance - used) else pill.hide()
                 when {
                     used >= allowance -> lock(limit.packageName, limit.label, now)
-                    left < WARN_MINUTES && warned.add("${limit.packageName}@$allowance") ->
+                    // The countdown already says it on screen, so the notification is only for when it can't
+                    left < WARN_MINUTES && warned.add("${limit.packageName}@$allowance") && !counting ->
                         notifications.nearlyOut(limit.packageName, limit.label, left + 1)
                 }
+            } else {
+                pill.hide()
             }
             delay(TICK)
         }
@@ -172,7 +182,7 @@ class AppLimitService : Service() {
         private const val CACHE_MILLIS = 30_000L
         private const val RELOCK_GAP = 2_000L
         private const val PIXEL_MILLIS = 1_500L
-        private const val WARN_MINUTES = 5
+        private const val WARN_MINUTES = AppLimitSettings.WARN_MINUTES
 
         /** Whether the watcher is up in this process */
         @Volatile var running = false
