@@ -1,5 +1,8 @@
 package com.decisionexecution.app.presentation.components
 
+import android.text.format.DateFormat
+import androidx.compose.ui.platform.LocalContext
+import com.decisionexecution.app.domain.service.formatMinuteOfDay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -78,6 +81,10 @@ fun TaskAttributeRow(task: Task, modifier: Modifier = Modifier) {
         // The deadline matters most, so it leads
         task.dueDate?.let { DueChip(it, recurrence = task.recurrence) }
         if (task.dueDate == null) task.recurrence?.let { AttributeTag("Repeats ${it.label.lowercase()}") }
+        task.alarmMinute?.let { minute ->
+            val time = formatMinuteOfDay(minute, DateFormat.is24HourFormat(LocalContext.current))
+            AttributeTag("Alarm $time", spokenText = "Alarm at $time")
+        }
         // Compact on screen, spelled out for screen readers
         AttributeTag("U${task.urgency}", spokenText = "Urgency ${task.urgency} of 5")
         AttributeTag("I${task.importance}", spokenText = "Importance ${task.importance} of 5")

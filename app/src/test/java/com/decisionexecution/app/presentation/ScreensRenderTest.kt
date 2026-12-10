@@ -270,6 +270,14 @@ class ScreensRenderTest {
     }
 
     @Test
+    fun taskCardsShowTheirAlarm() {
+        render("task_alarm_tag") {
+            com.decisionexecution.app.presentation.components.TaskAttributeRow(tasks[0].copy(alarmMinute = 18 * 60 + 30))
+        }
+        composeRule.onNodeWithContentDescription("Alarm at 6:30 PM").assertIsDisplayed()
+    }
+
+    @Test
     fun alarmScreenRings() {
         render("alarm") {
             com.decisionexecution.app.presentation.alarm.AlarmScreen("Submit the history essay", "6:30 PM", {}, {}, {})
