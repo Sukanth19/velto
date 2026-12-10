@@ -1,5 +1,7 @@
 package com.decisionexecution.app.presentation.tasks
 
+import com.decisionexecution.app.presentation.components.EmptyArt
+import com.decisionexecution.app.presentation.components.EmptyMotion
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -545,18 +547,13 @@ private fun EmptyTasks(selected: TaskCategory?, onAddTask: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(
-            Modifier.size(88.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Rounded.Check,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(36.dp)
-            )
-        }
-        Spacer(Modifier.height(Spacing.md))
+        EmptyArt(
+            Icons.Rounded.Check,
+            EmptyMotion.ORBIT,
+            container = MaterialTheme.colorScheme.primaryContainer,
+            content = MaterialTheme.colorScheme.onPrimaryContainer,
+            accent = MaterialTheme.colorScheme.tertiary
+        )
         Text(if (selected == null) "All clear" else "No ${selected.label} tasks", style = MaterialTheme.typography.titleLarge)
         Text(
             "Add something and it'll show up here.",

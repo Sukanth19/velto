@@ -1,5 +1,7 @@
 package com.decisionexecution.app.presentation.habits
 
+import com.decisionexecution.app.presentation.components.EmptyArt
+import com.decisionexecution.app.presentation.components.EmptyMotion
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -251,18 +253,14 @@ private fun EmptyHabits(modifier: Modifier = Modifier, onAdd: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(
-            Modifier.size(96.dp).clip(MaterialShapes.Flower.toShape()).background(MaterialTheme.colorScheme.tertiaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Rounded.LocalFireDepartment,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                modifier = Modifier.size(40.dp)
-            )
-        }
-        Spacer(Modifier.height(Spacing.md))
+        EmptyArt(
+            Icons.Rounded.LocalFireDepartment,
+            EmptyMotion.FLICKER,
+            container = MaterialTheme.colorScheme.tertiaryContainer,
+            content = MaterialTheme.colorScheme.onTertiaryContainer,
+            accent = MaterialTheme.colorScheme.primary,
+            shape = MaterialShapes.Flower
+        )
         Text("Build a streak", style = MaterialTheme.typography.titleLarge)
         Text(
             "Small things every day: drink water, read, stretch. Check them off and watch the grid fill up.",

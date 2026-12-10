@@ -1,5 +1,7 @@
 package com.decisionexecution.app.presentation.applimits
 
+import com.decisionexecution.app.presentation.components.EmptyArt
+import com.decisionexecution.app.presentation.components.EmptyMotion
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -385,6 +387,14 @@ private fun EmptyLimits() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
+        EmptyArt(
+            Icons.Rounded.HourglassBottom,
+            EmptyMotion.FLIP,
+            container = MaterialTheme.colorScheme.secondaryContainer,
+            content = MaterialTheme.colorScheme.onSecondaryContainer,
+            accent = MaterialTheme.colorScheme.primary,
+            size = 72.dp
+        )
         Text("No limits yet", style = MaterialTheme.typography.titleSmall)
         Text(
             "Add the apps that eat your day.",

@@ -1,5 +1,7 @@
 package com.decisionexecution.app.presentation.inbox
 
+import com.decisionexecution.app.presentation.components.EmptyArt
+import com.decisionexecution.app.presentation.components.EmptyMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -158,13 +160,14 @@ private fun InboxZero() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(
-            Modifier.size(96.dp).clip(MaterialShapes.Puffy.toShape()).background(MaterialTheme.colorScheme.secondaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Rounded.Inbox, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(40.dp))
-        }
-        Spacer(Modifier.height(Spacing.md))
+        EmptyArt(
+            Icons.Rounded.Inbox,
+            EmptyMotion.TWINKLE,
+            container = MaterialTheme.colorScheme.secondaryContainer,
+            content = MaterialTheme.colorScheme.onSecondaryContainer,
+            accent = MaterialTheme.colorScheme.tertiary,
+            shape = MaterialShapes.Puffy
+        )
         Text("Inbox zero", style = MaterialTheme.typography.titleLarge)
         Text(
             "Dump ideas here the moment they pop up, then sort them when you have a minute.",

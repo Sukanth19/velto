@@ -1,5 +1,8 @@
 package com.decisionexecution.app.presentation.home
 
+import com.decisionexecution.app.presentation.components.EmptyArt
+import com.decisionexecution.app.presentation.components.EmptyMotion
+import androidx.compose.material.icons.rounded.Spa
 import com.decisionexecution.app.presentation.components.animatedCount
 import com.decisionexecution.app.presentation.components.bumpOnIncrease
 import androidx.compose.animation.AnimatedContent
@@ -621,6 +624,15 @@ private fun EmptyHero(onAddTask: () -> Unit) {
         shape = RoundedCornerShape(28.dp)
     ) {
         Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            EmptyArt(
+                Icons.Rounded.Spa,
+                EmptyMotion.SPROUT,
+                container = MaterialTheme.colorScheme.primaryContainer,
+                content = MaterialTheme.colorScheme.onPrimaryContainer,
+                accent = MaterialTheme.colorScheme.tertiary,
+                size = 72.dp,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
             Text("Nothing to do yet", style = MaterialTheme.typography.titleLarge)
             Text(
                 "Add a task and Velto will pick the best one to start with.",
