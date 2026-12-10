@@ -106,7 +106,8 @@ class TaskRepositoryImpl @Inject constructor(
             dodges = dodges,
             snoozedUntil = snoozedUntil?.let(LocalDate::ofEpochDay),
             // A damaged time is dropped rather than failing the whole list
-            alarmMinute = alarmMinute?.takeIf { it in 0 until 24 * 60 }
+            alarmMinute = alarmMinute?.takeIf { it in 0 until 24 * 60 },
+            placeId = placeId
         )
     }
     
@@ -129,7 +130,8 @@ class TaskRepositoryImpl @Inject constructor(
             estimateMinutes = estimateMinutes,
             dodges = dodges,
             snoozedUntil = snoozedUntil?.toEpochDay(),
-            alarmMinute = alarmMinute
+            alarmMinute = alarmMinute,
+            placeId = placeId
         )
     }
 }

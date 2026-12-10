@@ -113,6 +113,13 @@ object RepositoryModule {
 
     @Provides
     @Singleton
+    fun providePlaceRepository(@ApplicationContext context: Context): com.decisionexecution.app.domain.repository.PlaceRepository =
+        com.decisionexecution.app.data.repository.PlaceRepositoryImpl(
+            context.getSharedPreferences(com.decisionexecution.app.data.repository.PlaceRepositoryImpl.PREFS_NAME, Context.MODE_PRIVATE)
+        )
+
+    @Provides
+    @Singleton
     fun provideBackupRepository(
         database: AppDatabase,
         backupDao: BackupDao,

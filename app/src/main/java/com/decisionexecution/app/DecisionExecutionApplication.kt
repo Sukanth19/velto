@@ -50,6 +50,9 @@ class DecisionExecutionApplication : Application(), Configuration.Provider {
     @Inject
     lateinit var taskAlarmScheduler: com.decisionexecution.app.presentation.alarm.TaskAlarmScheduler
 
+    @Inject
+    lateinit var placeReminders: com.decisionexecution.app.presentation.place.PlaceReminders
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override val workManagerConfiguration: Configuration
@@ -65,6 +68,7 @@ class DecisionExecutionApplication : Application(), Configuration.Provider {
         focusSoundController.start(appScope)
         appLimitController.start(appScope)
         taskAlarmScheduler.start(appScope)
+        placeReminders.start(appScope)
         appScope.launch {
             // Rebooking on every start also recovers reminders after a time zone or clock change
             preferencesRepository.getPreferences()

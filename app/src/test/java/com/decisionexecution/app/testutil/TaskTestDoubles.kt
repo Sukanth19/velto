@@ -25,3 +25,16 @@ fun stubPick(useCase: com.decisionexecution.app.domain.usecase.GetBestTaskUseCas
         }
     }
 }
+
+/** Saved places held in memory */
+class FakePlaceRepository(vararg initial: com.decisionexecution.app.domain.model.Place) : com.decisionexecution.app.domain.repository.PlaceRepository {
+    private val places = kotlinx.coroutines.flow.MutableStateFlow(initial.toList())
+    override fun places(): kotlinx.coroutines.flow.Flow<List<com.decisionexecution.app.domain.model.Place>> = places
+    override fun currentPlaces() = places.value
+    override suspend fun save(place: com.decisionexecution.app.domain.model.Place) {
+        places.value = (places.value.filterNot { it.id == place.id } + place).sortedBy { it.name.lowercase() }
+    }
+    override suspend fun remove(id: String) {
+        places.value = places.value.filterNot { it.id == id }
+    }
+}

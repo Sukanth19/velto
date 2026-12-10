@@ -162,7 +162,9 @@ class BackupRepositoryImpl @Inject constructor(
                     dodges = it.optInt("dodges", 0),
                     snoozedUntil = if (it.isNull("snoozedUntil")) null else it.getLong("snoozedUntil"),
                     // Backups from before alarms have none
-                    alarmMinute = if (it.isNull("alarmMinute")) null else it.optInt("alarmMinute").takeIf { m -> m in 0 until 24 * 60 }
+                    alarmMinute = if (it.isNull("alarmMinute")) null else it.optInt("alarmMinute").takeIf { m -> m in 0 until 24 * 60 },
+                    // Places themselves stay on the phone, so on another phone this points nowhere and is ignored
+                    placeId = it.optStringOrNull("placeId")
                 )
             }
         val taskIds = tasks.map { it.id }.toSet()
@@ -223,6 +225,7 @@ private fun TaskEntity.toJson() = JSONObject()
     .put("dueDate", dueDate ?: JSONObject.NULL).put("recurrence", recurrence ?: JSONObject.NULL)
     .put("estimateMinutes", estimateMinutes ?: JSONObject.NULL).put("dodges", dodges)
     .put("snoozedUntil", snoozedUntil ?: JSONObject.NULL).put("alarmMinute", alarmMinute ?: JSONObject.NULL)
+    .put("placeId", placeId ?: JSONObject.NULL)
 
 private fun TaskCompletionEntity.toJson() = JSONObject()
     .put("id", id).put("taskId", taskId).put("taskTitle", taskTitle).put("completedAt", completedAt)

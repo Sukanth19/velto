@@ -31,7 +31,7 @@ import com.decisionexecution.app.data.local.entity.SubtaskEntity
         MoodEntryEntity::class,
         SubtaskEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {

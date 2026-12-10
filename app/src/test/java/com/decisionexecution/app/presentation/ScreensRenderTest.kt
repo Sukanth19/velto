@@ -251,7 +251,7 @@ class ScreensRenderTest {
     @Test
     fun addTaskScreenShowsTitleError() {
         val getTask = mockk<GetTaskByIdUseCase>()
-        val viewModel = AddEditTaskViewModel(SavedStateHandle(), getTask, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), taskRepositoryWithSteps(), noCalibration(), FakeCalendarRepository(), noCalendarSync())
+        val viewModel = AddEditTaskViewModel(SavedStateHandle(), getTask, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), taskRepositoryWithSteps(), noCalibration(), FakeCalendarRepository(), noCalendarSync(), com.decisionexecution.app.testutil.FakePlaceRepository())
 
         render("add_task") { AddEditTaskScreen({}, viewModel) }
         composeRule.onNodeWithText("Save").performClick()
@@ -263,7 +263,7 @@ class ScreensRenderTest {
     @Test
     fun addTaskReadsDetailsFromTheTitle() {
         val getTask = mockk<GetTaskByIdUseCase>()
-        val viewModel = AddEditTaskViewModel(SavedStateHandle(), getTask, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), taskRepositoryWithSteps(), noCalibration(), FakeCalendarRepository(), noCalendarSync())
+        val viewModel = AddEditTaskViewModel(SavedStateHandle(), getTask, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), taskRepositoryWithSteps(), noCalibration(), FakeCalendarRepository(), noCalendarSync(), com.decisionexecution.app.testutil.FakePlaceRepository())
         viewModel.onTitleChange("call mom tomorrow 6pm #personal 30 min")
 
         render("add_task_quick") { AddEditTaskScreen({}, viewModel) }
@@ -275,9 +275,25 @@ class ScreensRenderTest {
     }
 
     @Test
+    fun addTaskOffersSavedPlaces() {
+        val getTask = mockk<GetTaskByIdUseCase>()
+        val places = com.decisionexecution.app.testutil.FakePlaceRepository(
+            com.decisionexecution.app.domain.model.Place("h", "Home", 1.0, 2.0),
+            com.decisionexecution.app.domain.model.Place("g", "Gym", 3.0, 4.0)
+        )
+        val viewModel = AddEditTaskViewModel(SavedStateHandle(), getTask, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), taskRepositoryWithSteps(), noCalibration(), FakeCalendarRepository(), noCalendarSync(), places)
+        viewModel.onPlaceChange("h")
+
+        render("add_task_place") { AddEditTaskScreen({}, viewModel) }
+        composeRule.onNodeWithText("Save this place").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Home").assertIsDisplayed()
+        save("add_task_place")
+    }
+
+    @Test
     fun addTaskAlarmShowsWhenItRings() {
         val getTask = mockk<GetTaskByIdUseCase>()
-        val viewModel = AddEditTaskViewModel(SavedStateHandle(), getTask, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), taskRepositoryWithSteps(), noCalibration(), FakeCalendarRepository(), noCalendarSync())
+        val viewModel = AddEditTaskViewModel(SavedStateHandle(), getTask, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), taskRepositoryWithSteps(), noCalibration(), FakeCalendarRepository(), noCalendarSync(), com.decisionexecution.app.testutil.FakePlaceRepository())
         viewModel.onDueDateChange(java.time.LocalDate.now().plusDays(1))
         viewModel.onAlarmTimeChange(18 * 60 + 30)
 

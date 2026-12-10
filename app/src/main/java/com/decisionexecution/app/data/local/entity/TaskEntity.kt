@@ -23,5 +23,6 @@ data class TaskEntity(
     val estimateMinutes: Int? = null,
     @ColumnInfo(defaultValue = "0") val dodges: Int = 0,
     val snoozedUntil: Long? = null, // epoch day
-    val alarmMinute: Int? = null // minute of the day the alarm rings on the due date
+    val alarmMinute: Int? = null, // minute of the day the alarm rings on the due date
+    val placeId: String? = null // saved place to remind at on arrival
 )

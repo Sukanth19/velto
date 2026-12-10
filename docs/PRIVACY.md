@@ -1,6 +1,6 @@
 # Velto privacy policy
 
-_Last updated: 30 November 2026_
+_Last updated: 11 December 2026_
 
 Velto is a productivity app: tasks, focus sessions, habits, a quick-capture inbox and a mood journal. This policy explains what happens to the information you put into it.
 
@@ -29,6 +29,7 @@ If Velto crashes, details of the error (the technical error message, the app ver
 - **Display over other apps**: only for app limits, so the lock screen can come up over an app that's out of time.
 - **Run in the background and start at boot**: only while app limits are on. A small service keeps an eye on your limits, with a notification saying so, and starts again after your phone restarts.
 - **Calendar**: only if you link a calendar in Settings. Velto reads the list of calendars on your phone so you can pick one, and adds, moves or removes events only for tasks you put on your calendar. It doesn't read your other events. Your calendar app (such as Google Calendar) syncs those events to your account under its own privacy policy.
+- **Location**: only if you save a place for reminders. Velto reads your location once when you save a place, and keeps just that place's coordinates on your phone. To remind you when you arrive, it asks Android to watch for you reaching your saved places, which needs location "all the time". Your location is never stored over time, never leaves your phone, and isn't included in backups.
 
 Velto doesn't use your location, contacts, camera, microphone or the internet.
 

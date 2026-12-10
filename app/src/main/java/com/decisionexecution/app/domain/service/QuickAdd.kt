@@ -21,12 +21,14 @@ data class QuickTask(
     val category: TaskCategory? = null,
     val urgency: Int? = null,
     val importance: Int? = null,
-    val estimateMinutes: Int? = null
+    val estimateMinutes: Int? = null,
+    /** One of the user's saved places, named as where to be reminded */
+    val placeName: String? = null
 ) {
     /** Whether anything beyond the title was understood */
     val hasDetails: Boolean
         get() = dueDate != null || alarmMinute != null || recurrence != null || category != null ||
-            urgency != null || importance != null || estimateMinutes != null
+            urgency != null || importance != null || estimateMinutes != null || placeName != null
 }
 
 /**
@@ -34,7 +36,7 @@ data class QuickTask(
  * in plain English. It's deliberately cautious: short weekday names ("sat", "mon") only count
  * after "on", "by", "next" or "this", so "Study for SAT" stays as it is.
  */
-fun parseQuickTask(text: String, now: LocalDateTime = LocalDateTime.now()): QuickTask {
+fun parseQuickTask(text: String, now: LocalDateTime = LocalDateTime.now(), placeNames: List<String> = emptyList()): QuickTask {
     val today = now.toLocalDate()
     var rest = " $text "
     var date: LocalDate? = null
@@ -44,12 +46,21 @@ fun parseQuickTask(text: String, now: LocalDateTime = LocalDateTime.now()): Quic
     var urgency: Int? = null
     var importance: Int? = null
     var estimate: Int? = null
+    var placeName: String? = null
 
     /** Finds [pattern], hands its groups to [use], and takes it out of the title if [use] says it counts */
     fun take(pattern: String, use: (List<String>) -> Boolean) {
         val regex = Regex(pattern, RegexOption.IGNORE_CASE)
         val match = regex.find(rest) ?: return
         if (use(match.groupValues.map { it.lowercase() })) rest = rest.removeRange(match.range).let { " $it " }
+    }
+
+    // A saved place, only by its exact name: "when I get home", "at the gym", "when I'm at work"
+    if (placeNames.isNotEmpty()) {
+        val names = placeNames.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) }
+        take("""\b(?:when\s+(?:i\s+get|i'm|i\s+am|i\s+arrive)\s+(?:to\s+|at\s+)?|at\s+)(?:the\s+)?($names)\b""") { g ->
+            placeName = placeNames.first { it.equals(g[1], ignoreCase = true) }; true
+        }
     }
 
     // Category, as a hashtag
@@ -172,7 +183,8 @@ fun parseQuickTask(text: String, now: LocalDateTime = LocalDateTime.now()): Quic
         category = category,
         urgency = urgency,
         importance = importance,
-        estimateMinutes = estimate
+        estimateMinutes = estimate,
+        placeName = placeName
     )
 }
 

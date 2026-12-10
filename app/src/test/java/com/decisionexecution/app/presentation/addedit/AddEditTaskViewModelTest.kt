@@ -294,6 +294,40 @@ class AddEditTaskViewModelTest : StringSpec({
         viewModel.onTitleChange("buy milk")
         viewModel.uiState.value.quick shouldBe null
     }
+
+    "saving a place picks it, and the task is saved with it" {
+        val create = mockk<CreateTaskUseCase>(relaxed = true)
+        val places = com.decisionexecution.app.testutil.FakePlaceRepository()
+        val viewModel = createViewModel(create = create, places = places)
+        viewModel.onTitleChange("Water plants")
+        viewModel.onSavePlace("Home", 12.97, 77.59)
+
+        val home = places.currentPlaces().single()
+        home.name shouldBe "Home"
+        viewModel.uiState.value.placeId shouldBe home.id
+        viewModel.onSave()
+        val saved = slot<Task>()
+        coVerify { create(capture(saved)) }
+        saved.captured.placeId shouldBe home.id
+    }
+
+    "a removed place is unpicked" {
+        val home = Place("p-1", "Home", 1.0, 2.0)
+        val places = com.decisionexecution.app.testutil.FakePlaceRepository(home)
+        val viewModel = createViewModel(places = places)
+        viewModel.onPlaceChange("p-1")
+        viewModel.onRemovePlace("p-1")
+        viewModel.uiState.value.placeId shouldBe null
+    }
+
+    "naming a saved place in the title offers it" {
+        val home = Place("p-1", "Home", 1.0, 2.0)
+        val viewModel = createViewModel(places = com.decisionexecution.app.testutil.FakePlaceRepository(home))
+        viewModel.onTitleChange("take out trash when I get home")
+        viewModel.onApplyQuick()
+        viewModel.uiState.value.title shouldBe "Take out trash"
+        viewModel.uiState.value.placeId shouldBe "p-1"
+    }
 })
 
 private fun createViewModel(
@@ -301,10 +335,11 @@ private fun createViewModel(
     existing: Task? = null,
     create: CreateTaskUseCase = mockk(relaxed = true),
     update: UpdateTaskUseCase = mockk(relaxed = true),
-    calendar: FakeCalendarRepository = FakeCalendarRepository()
+    calendar: FakeCalendarRepository = FakeCalendarRepository(),
+    places: com.decisionexecution.app.testutil.FakePlaceRepository = com.decisionexecution.app.testutil.FakePlaceRepository()
 ): AddEditTaskViewModel {
     val getTask = mockk<GetTaskByIdUseCase>()
     every { getTask(any()) } returns flowOf(existing)
     val handle = SavedStateHandle(mapOf(AddEditTaskViewModel.TASK_ID_ARG to taskId))
-    return AddEditTaskViewModel(handle, getTask, create, update, mockk(relaxed = true), taskRepositoryWithSteps(), noCalibration(), calendar, CalendarSyncUseCase(calendar))
+    return AddEditTaskViewModel(handle, getTask, create, update, mockk(relaxed = true), taskRepositoryWithSteps(), noCalibration(), calendar, CalendarSyncUseCase(calendar), places)
 }

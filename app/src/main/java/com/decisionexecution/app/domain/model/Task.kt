@@ -23,7 +23,9 @@ data class Task(
     /** Hidden from Just Start until this day, after a Not now */
     val snoozedUntil: LocalDate? = null,
     /** An alarm rings at this minute of the day on the due date; null for no alarm */
-    val alarmMinute: Int? = null
+    val alarmMinute: Int? = null,
+    /** Remind on arriving at this saved place; null for none */
+    val placeId: String? = null
 ) {
     init {
         require(urgency in 1..5) { "Urgency must be between 1 and 5" }

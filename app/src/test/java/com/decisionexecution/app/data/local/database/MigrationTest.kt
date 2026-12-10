@@ -134,6 +134,22 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun `migrating 6 to 7 adds places to remind at, none for existing tasks`() {
+        helper.createDatabase(DB_NAME, 6).use { db ->
+            db.execSQL(
+                "INSERT INTO tasks (id, title, description, category, urgency, importance, effort, energyTag, createdAt, isCompleted, completedAt, dueDate, recurrence, estimateMinutes, dodges, snoozedUntil, alarmMinute) " +
+                    "VALUES ('t-1', 'Keep me', NULL, 'WORK', 3, 4, 'LOW', NULL, 1, 0, NULL, 20000, NULL, NULL, 0, NULL, 540)"
+            )
+        }
+        val db = helper.runMigrationsAndValidate(DB_NAME, 7, true, MIGRATION_6_7)
+        db.query("SELECT alarmMinute, placeId FROM tasks").use {
+            it.moveToFirst()
+            it.getInt(0) shouldBe 540
+            it.isNull(1) shouldBe true
+        }
+    }
+
     private companion object {
         const val DB_NAME = "migration-test"
     }

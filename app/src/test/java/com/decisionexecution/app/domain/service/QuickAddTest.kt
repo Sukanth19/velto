@@ -86,4 +86,12 @@ class QuickAddTest : StringSpec({
         parse("Read 1984").let { it.title shouldBe "Read 1984"; it.hasDetails shouldBe false }
         parse("Wow!").title shouldBe "Wow!"
     }
+
+    "a saved place by name, never a place that isn't saved" {
+        val places = listOf("Home", "Gym", "Work")
+        parseQuickTask("take out trash when I get home", now, places).let { it.placeName shouldBe "Home"; it.title shouldBe "Take out trash" }
+        parseQuickTask("stretch at the gym", now, places).placeName shouldBe "Gym"
+        parseQuickTask("print slides when I'm at work", now, places).placeName shouldBe "Work"
+        parseQuickTask("buy bread at the bakery", now, places).let { it.placeName shouldBe null; it.title shouldBe "Buy bread at the bakery" }
+    }
 })

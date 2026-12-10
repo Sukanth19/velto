@@ -14,6 +14,17 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Place
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.decisionexecution.app.domain.model.Place
+import com.decisionexecution.app.presentation.place.PlaceReminders
+import com.decisionexecution.app.presentation.place.currentLocation
+import kotlinx.coroutines.launch
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.shape.CircleShape
@@ -147,6 +158,13 @@ fun AddEditTaskScreen(
                 onToggle = { viewModel.onAlarmChange(it) },
                 onTimeChange = { viewModel.onAlarmTimeChange(it) }
             )
+            PlacePicker(
+                places = uiState.places,
+                selected = uiState.placeId,
+                onSelect = viewModel::onPlaceChange,
+                onSave = viewModel::onSavePlace,
+                onRemove = viewModel::onRemovePlace
+            )
 
             StepsEditor(
                 steps = uiState.steps,
@@ -193,6 +211,7 @@ private fun QuickSuggestion(quick: QuickTask?, onApply: () -> Unit, onDismiss: (
             if ((q.urgency ?: 0) >= 5) add("Urgent") else if (q.urgency != null) add("Urgency ${q.urgency}")
             if (q.importance != null) add("Important")
             q.estimateMinutes?.let { add(formatMinutes(it)) }
+            q.placeName?.let { add("At $it") }
         }
         Surface(
             shape = MaterialTheme.shapes.large,
@@ -368,6 +387,159 @@ private fun AlarmToggle(minuteOfDay: Int?, dueDate: LocalDate?, onToggle: (Boole
             dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } }
         )
     }
+}
+
+/**
+ * Remind on arriving somewhere: the saved places as chips, and saving where the phone is now as a
+ * new one. Asks for location only when saving a place, and for "all the time" once a place is
+ * picked, since that's what lets the reminder come while Velto is closed.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PlacePicker(
+    places: List<Place>,
+    selected: String?,
+    onSelect: (String?) -> Unit,
+    onSave: (String, Double, Double) -> Unit,
+    onRemove: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var naming by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var background by remember { mutableStateOf(true) }
+    LifecycleResumeEffect(Unit) {
+        background = PlaceReminders.hasBackgroundLocation(context)
+        onPauseOrDispose { }
+    }
+    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        if (granted.values.any { it }) naming = true
+    }
+    val askBackground = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { background = it }
+
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Remind me when I arrive", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            if (places.isNotEmpty()) TextButton(onClick = { editing = true }) { Text("Edit places") }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text("Nowhere") })
+            places.forEach { place ->
+                FilterChip(
+                    selected = selected == place.id,
+                    onClick = { onSelect(place.id) },
+                    leadingIcon = { Icon(Icons.Rounded.Place, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    label = { Text(place.name) }
+                )
+            }
+            AssistChip(
+                onClick = {
+                    if (PlaceReminders.hasLocation(context)) naming = true
+                    else askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                },
+                leadingIcon = { Icon(Icons.Rounded.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                label = { Text("Save this place") }
+            )
+        }
+        AnimatedVisibility(selected != null && !background) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.large)
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .padding(start = Spacing.md, end = Spacing.xs, top = Spacing.xs, bottom = Spacing.xs),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Allow location all the time", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Text(
+                        "So the reminder can come while Velto is closed. Your location stays on this phone",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+                TextButton(onClick = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) askBackground.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                }) { Text("Allow") }
+            }
+        }
+    }
+    if (naming) SavePlaceDialog(onSave = { name, lat, lng -> onSave(name, lat, lng); naming = false }, onDismiss = { naming = false })
+    if (editing) {
+        AlertDialog(
+            onDismissRequest = { editing = false },
+            title = { Text("Your places") },
+            text = {
+                Column {
+                    places.forEach { place ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Place, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(Spacing.sm))
+                            Text(place.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            IconButton(onClick = { onRemove(place.id) }) {
+                                Icon(Icons.Rounded.Delete, contentDescription = "Remove ${place.name}")
+                            }
+                        }
+                    }
+                    if (places.isEmpty()) Text("No places saved")
+                }
+            },
+            confirmButton = { TextButton(onClick = { editing = false }) { Text("Done") } }
+        )
+    }
+}
+
+/** Names the place, then finds where the phone is and saves it there */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SavePlaceDialog(onSave: (String, Double, Double) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var name by remember { mutableStateOf("") }
+    var locating by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = { if (!locating) onDismiss() },
+        icon = { Icon(Icons.Rounded.MyLocation, contentDescription = null) },
+        title = { Text("Save where you are") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text("Stand where the reminder should come, then name it.", style = MaterialTheme.typography.bodyMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    Place.SUGGESTED_NAMES.forEach { suggestion ->
+                        FilterChip(selected = name == suggestion, onClick = { name = suggestion }, label = { Text(suggestion) })
+                    }
+                }
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(30) },
+                    label = { Text("Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (locating) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                if (failed) Text(
+                    "Couldn't find where you are. Turn on location and try again.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = name.isNotBlank() && !locating,
+                onClick = {
+                    locating = true
+                    failed = false
+                    scope.launch {
+                        val here = currentLocation(context)
+                        locating = false
+                        if (here == null) failed = true else onSave(name, here.latitude, here.longitude)
+                    }
+                }
+            ) { Text("Save here") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !locating) { Text("Cancel") } }
+    )
 }
 
 /** "Rings today", "Rings tomorrow", "Rings Fri 12 Dec"; the time is on the button beside it */

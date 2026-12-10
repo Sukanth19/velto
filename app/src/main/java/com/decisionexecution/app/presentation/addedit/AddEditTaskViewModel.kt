@@ -9,6 +9,8 @@ import com.decisionexecution.app.domain.model.TaskCategory
 import com.decisionexecution.app.domain.model.TaskEffort
 import com.decisionexecution.app.domain.model.Recurrence
 import com.decisionexecution.app.domain.model.Subtask
+import com.decisionexecution.app.domain.model.Place
+import com.decisionexecution.app.domain.repository.PlaceRepository
 import com.decisionexecution.app.domain.repository.TaskRepository
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -59,6 +61,9 @@ data class AddEditTaskUiState(
     val alarmMinute: Int? = null,
     /** Details read out of the typed title, offered to apply; null when there are none or they were waved away */
     val quick: QuickTask? = null,
+    /** The user's saved places, to remind at on arrival */
+    val places: List<Place> = emptyList(),
+    val placeId: String? = null,
     val titleError: String? = null,
     val error: String? = null,
     val isSaved: Boolean = false
@@ -78,7 +83,8 @@ class AddEditTaskViewModel @Inject constructor(
     private val taskRepository: TaskRepository,
     getEstimateCalibrationUseCase: GetEstimateCalibrationUseCase,
     private val calendarRepository: CalendarRepository,
-    private val calendarSync: CalendarSyncUseCase
+    private val calendarSync: CalendarSyncUseCase,
+    private val placeRepository: PlaceRepository
 ) : ViewModel() {
 
     private val taskId: String? = savedStateHandle[TASK_ID_ARG]
@@ -96,6 +102,14 @@ class AddEditTaskViewModel @Inject constructor(
     val uiState: StateFlow<AddEditTaskUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            placeRepository.places().collect { places ->
+                _uiState.update { state ->
+                    // A place deleted meanwhile can't be picked any more
+                    state.copy(places = places, placeId = state.placeId?.takeIf { id -> places.any { it.id == id } })
+                }
+            }
+        }
         viewModelScope.launch {
             getEstimateCalibrationUseCase().collect { calibration -> _uiState.update { it.copy(calibration = calibration) } }
         }
@@ -126,6 +140,7 @@ class AddEditTaskViewModel @Inject constructor(
                         recurrence = task.recurrence,
                         estimateMinutes = task.estimateMinutes,
                         alarmMinute = task.alarmMinute,
+                        placeId = task.placeId?.takeIf { id -> it.places.isEmpty() || it.places.any { p -> p.id == id } },
                         steps = taskRepository.getSubtasks(task.id).first()
                     )
                 }
@@ -136,6 +151,21 @@ class AddEditTaskViewModel @Inject constructor(
     fun onTitleChange(value: String) = _uiState.update {
         if (value.isBlank()) quickDismissed = false
         it.copy(title = value, titleError = null, quick = if (it.isEditing || quickDismissed) null else suggestion(value))
+    }
+
+    fun onPlaceChange(placeId: String?) = _uiState.update { it.copy(placeId = placeId) }
+
+    /** Saves where the phone is as a place with [name], and picks it for this task */
+    fun onSavePlace(name: String, latitude: Double, longitude: Double) {
+        val place = Place(UUID.randomUUID().toString(), name.trim(), latitude, longitude)
+        viewModelScope.launch {
+            placeRepository.save(place)
+            _uiState.update { it.copy(placeId = place.id) }
+        }
+    }
+
+    fun onRemovePlace(placeId: String) {
+        viewModelScope.launch { placeRepository.remove(placeId) }
     }
 
     /** Fills the form from what the title said, and takes those words out of it */
@@ -150,6 +180,7 @@ class AddEditTaskViewModel @Inject constructor(
             urgency = quick.urgency ?: state.urgency,
             importance = quick.importance ?: state.importance,
             estimateMinutes = quick.estimateMinutes ?: state.estimateMinutes,
+            placeId = quick.placeName?.let { name -> state.places.find { it.name.equals(name, ignoreCase = true) }?.id } ?: state.placeId,
             quick = null
         )
     }
@@ -226,7 +257,8 @@ class AddEditTaskViewModel @Inject constructor(
                     // Editing doesn't wipe the dodge history or a snooze
                     dodges = existing?.dodges ?: 0,
                     snoozedUntil = existing?.snoozedUntil,
-                    alarmMinute = state.alarmMinute
+                    alarmMinute = state.alarmMinute,
+                    placeId = state.placeId
                 )
                 if (existing != null) updateTaskUseCase(task) else createTaskUseCase(task)
                 // Also catches a step typed but never added with the + button
@@ -254,7 +286,8 @@ class AddEditTaskViewModel @Inject constructor(
 
     fun onErrorShown() = _uiState.update { it.copy(error = null) }
 
-    private fun suggestion(title: String): QuickTask? = parseQuickTask(title).takeIf { it.hasDetails && it.title.isNotBlank() }
+    private fun suggestion(title: String): QuickTask? =
+        parseQuickTask(title, placeNames = placeRepository.currentPlaces().map { it.name }).takeIf { it.hasDetails && it.title.isNotBlank() }
 
     companion object {
         const val TASK_ID_ARG = "taskId"
