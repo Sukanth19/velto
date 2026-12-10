@@ -33,9 +33,30 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import com.decisionexecution.app.presentation.components.Overshoot
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.decisionexecution.app.domain.model.EisenhowerQuadrant
@@ -272,6 +293,17 @@ private fun SwipeableTaskCard(
     val scope = rememberCoroutineScope()
     val dismissState = rememberSwipeToDismissBoxState()
     val shape = RoundedCornerShape(20.dp)
+    // Tapping the circle plays the tick before the task actually goes
+    var completing by remember { mutableStateOf(false) }
+    LaunchedEffect(completing) {
+        if (!completing) return@LaunchedEffect
+        delay(COMPLETE_ANIMATION_MS)
+        currentOnComplete()
+        // A repeating task stays in the list with its next date, so the circle empties again
+        delay(COMPLETE_ANIMATION_MS)
+        completing = false
+    }
+    val struck by animateFloatAsState(if (completing) 1f else 0f, tween(320, delayMillis = 120), label = "strike")
 
     SwipeToDismissBox(
         state = dismissState,
@@ -331,17 +363,45 @@ private fun SwipeableTaskCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
-                    CompleteButton(task.category.color()) {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onComplete()
+                    CompleteButton(task.category.color(), checked = completing) {
+                        if (!completing) {
+                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                            completing = true
+                        }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        val strikeColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        var titleLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
                         Text(
                             task.title,
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.sharedTaskTitle(task.id)
+                            color = lerp(MaterialTheme.colorScheme.onSurface, strikeColor, struck),
+                            onTextLayout = { titleLayout = it },
+                            modifier = Modifier
+                                .sharedTaskTitle(task.id)
+                                // A line drawn through the title as it's ticked off, one line of text after another
+                                .drawWithContent {
+                                    drawContent()
+                                    val layout = titleLayout ?: return@drawWithContent
+                                    if (struck <= 0f) return@drawWithContent
+                                    val lines = layout.lineCount
+                                    for (i in 0 until lines) {
+                                        val part = (struck * lines - i).coerceIn(0f, 1f)
+                                        if (part <= 0f) break
+                                        val left = layout.getLineLeft(i)
+                                        val right = layout.getLineRight(i)
+                                        val y = (layout.getLineTop(i) + layout.getLineBottom(i)) / 2
+                                        drawLine(
+                                            strikeColor,
+                                            Offset(left, y),
+                                            Offset(left + (right - left) * part, y),
+                                            strokeWidth = 2.dp.toPx(),
+                                            cap = StrokeCap.Round
+                                        )
+                                    }
+                                }
                         )
                         TaskAttributeRow(task)
                     }
@@ -352,20 +412,66 @@ private fun SwipeableTaskCard(
     )
 }
 
-/** Hollow circle in the category colour; tapping it completes the task. */
+/**
+ * Hollow circle in the category colour; tapping it completes the task. Once [checked] it fills,
+ * draws a tick through itself and throws out a little ring of sparks.
+ */
 @Composable
-private fun CompleteButton(color: Color, onClick: () -> Unit) {
+private fun CompleteButton(color: Color, checked: Boolean, onClick: () -> Unit) {
+    val fill by animateFloatAsState(if (checked) 1f else 0f, tween(220, easing = FastOutSlowInEasing), label = "fill")
+    val tick by animateFloatAsState(if (checked) 1f else 0f, tween(260, delayMillis = if (checked) 140 else 0), label = "tick")
+    val pop = remember { Animatable(1f) }
+    val burst = remember { Animatable(0f) }
+    LaunchedEffect(checked) {
+        if (!checked) return@LaunchedEffect
+        launch { burst.snapTo(0f); burst.animateTo(1f, tween(480, easing = FastOutSlowInEasing)) }
+        pop.animateTo(0.8f, tween(90))
+        pop.animateTo(1f, tween(380, easing = Overshoot))
+    }
+    val tickColor = MaterialTheme.colorScheme.surface
     Box(
         // 48dp touch target around a 26dp circle
         Modifier
             .size(48.dp)
             .clip(CircleShape)
-            .clickable(onClickLabel = "Complete task", onClick = onClick),
+            .clickable(onClickLabel = "Complete task", onClick = onClick)
+            .semantics { stateDescription = if (checked) "Done" else "Not done" },
         contentAlignment = Alignment.Center
     ) {
-        Box(Modifier.size(26.dp).border(2.dp, color, CircleShape))
+        Canvas(Modifier.size(26.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value }) {
+            val r = size.minDimension / 2
+            val stroke = 2.dp.toPx()
+            val b = burst.value
+            if (b > 0f && b < 1f) {
+                repeat(SPARKS) { i ->
+                    val angle = i * (2 * PI / SPARKS)
+                    val d = r * (1.15f + 0.75f * b)
+                    drawCircle(
+                        color.copy(alpha = 1f - b),
+                        radius = 2.dp.toPx() * (1f - b * 0.5f),
+                        center = center + Offset(cos(angle).toFloat() * d, sin(angle).toFloat() * d)
+                    )
+                }
+            }
+            drawCircle(color, radius = r - stroke / 2, style = Stroke(stroke))
+            if (fill > 0f) drawCircle(color, radius = (r - stroke / 2) * fill)
+            if (tick > 0f) {
+                val check = Path().apply {
+                    moveTo(size.width * 0.28f, size.height * 0.52f)
+                    lineTo(size.width * 0.44f, size.height * 0.68f)
+                    lineTo(size.width * 0.73f, size.height * 0.36f)
+                }
+                val measure = PathMeasure().apply { setPath(check, false) }
+                val drawn = Path()
+                measure.getSegment(0f, measure.length * tick, drawn, true)
+                drawPath(drawn, tickColor, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+        }
     }
 }
+
+private const val SPARKS = 8
+private const val COMPLETE_ANIMATION_MS = 520L
 
 @Composable
 private fun MatrixView(matrix: Map<EisenhowerQuadrant, List<Task>>, onOpenTask: (String) -> Unit) {

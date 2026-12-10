@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -426,7 +427,18 @@ class ScreensRenderTest {
         val circles = composeRule.onAllNodes(
             SemanticsMatcher("complete circle") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Complete task" }
         )
+        // The tick plays first; the task is completed once it has
+        composeRule.mainClock.autoAdvance = false
         circles.onFirst().performClick()
+        val checked = SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Done")
+        composeRule.mainClock.advanceTimeUntil(2_000) {
+            composeRule.onAllNodes(checked, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.mainClock.advanceTimeBy(250)
+        save("tasks_completing")
+        coVerify(exactly = 0) { complete(any(), any(), any()) }
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
         coVerify { complete("3", any(), any()) }
         composeRule.onNodeWithText("Undo").assertIsDisplayed()
