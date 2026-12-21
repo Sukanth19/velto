@@ -28,6 +28,15 @@ jobs:
       - name: Install Android SDK platform
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" > /dev/null
 
+      # Robolectric fetches its android-all jars from maven central at test time;
+      # keep them between runs so a network blip can't fail every test class
+      - name: Cache Robolectric jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('**/*.gradle.kts', 'gradle/*.toml') }}
+          restore-keys: robolectric-
+
       - name: Unit tests
         run: ./gradlew testDebugUnitTest
 
